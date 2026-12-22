@@ -3,31 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DeskBridge: bridge any AI to the computers on your desk</title>
-<meta name="description" content="DeskBridge is a free, open-source MCP server. Add one URL to Claude, ChatGPT or Cursor and that AI can read your Claude Code, Codex and Gemini CLI sessions and send them tasks, from your phone or anywhere. Self-hosted, MIT licensed, runs on Mac, Windows and Linux.">
+<title>DeskBridge: connect any AI to the AI on any of your machines</title>
+<meta name="description" content="DeskBridge is a free, open-source MCP server that makes the Claude Code, Codex and Gemini CLI sessions on a machine reachable from any other AI: Claude on your phone, ChatGPT, Cursor, an agent on a server, or the AI on your other computer. Find sessions, read them, hand them work and answer their questions. Self-hosted, MIT licensed.">
 <meta name="theme-color" content="#060814">
 <link rel="canonical" href="https://deskbridge.dataotto.com/">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DeskBridge">
-<meta property="og:title" content="DeskBridge: bridge any AI to the computers on your desk">
-<meta property="og:description" content="One URL connects Claude, ChatGPT or Cursor to your machine. Read your Claude Code, Codex and Gemini CLI sessions and send them tasks from anywhere. Free and open source.">
+<meta property="og:title" content="DeskBridge: connect any AI to the AI on any of your machines">
+<meta property="og:description" content="Make the AI coding sessions on your laptop, desktop or server reachable from any AI: your phone, ChatGPT, Cursor, a server agent or another computer. Free and open source.">
 <meta property="og:url" content="https://deskbridge.dataotto.com/">
 <meta property="og:image" content="https://deskbridge.dataotto.com/social-preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta property="og:image:alt" content="DeskBridge: connect any AI to the AI on any of your machines">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DeskBridge: bridge any AI to the computers on your desk">
-<meta name="twitter:description" content="One URL connects Claude, ChatGPT or Cursor to your machine. Read your coding-agent sessions and send them tasks from anywhere. Free and open source.">
+<meta name="twitter:title" content="DeskBridge: connect any AI to the AI on any of your machines">
+<meta name="twitter:description" content="Make the AI coding sessions on any of your machines reachable from any AI: your phone, ChatGPT, Cursor, a server agent or another computer. Free and open source.">
 <meta name="twitter:image" content="https://deskbridge.dataotto.com/social-preview.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","@id":"https://deskbridge.dataotto.com/#app","name":"DeskBridge","url":"https://deskbridge.dataotto.com/","description":"A free, open-source, self-hosted MCP server that connects any MCP-capable AI app (Claude, ChatGPT, Cursor and others) to your computer, so it can read and search your Claude Code, Codex and Gemini CLI sessions and send them tasks.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","softwareRequirements":"Node.js 20 or later","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/ashwinsingh2007/deskbridge","downloadUrl":"https://github.com/ashwinsingh2007/deskbridge","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"creator":{"@type":"Organization","name":"DataOtto","url":"https://dataotto.com/"}},
+{"@type":"SoftwareApplication","@id":"https://deskbridge.dataotto.com/#app","name":"DeskBridge","url":"https://deskbridge.dataotto.com/","description":"A free, open-source, self-hosted MCP server that makes the Claude Code, Codex and Gemini CLI sessions on a machine reachable from any other AI: Claude on a phone, ChatGPT, Cursor, an agent on a server or the AI on another computer. It can find and read sessions, send them tasks and answer their questions.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","softwareRequirements":"Node.js 20 or later","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/ashwinsingh2007/deskbridge","downloadUrl":"https://github.com/ashwinsingh2007/deskbridge","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"creator":{"@type":"Organization","name":"DataOtto","url":"https://dataotto.com/"}},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"What is DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"DeskBridge is a free, open-source MCP server that runs on your own computer. You add its URL to an AI app such as Claude, ChatGPT or Cursor, sign in once, and that AI can read your coding-agent sessions and project folders, search them, and send tasks into a session."}},
 {"@type":"Question","name":"Which AI apps can connect to DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"Any app that supports remote MCP servers with OAuth sign-in, including Claude (web, desktop and phone), ChatGPT and Cursor. You choose which apps are allowed in the dashboard."}},
@@ -210,6 +210,27 @@
   .ask q { display: block; font: 500 19px/1.45 var(--heading); quotes: "\201C" "\201D"; color: #fff; }
   .ask .tool { display: inline-block; margin-top: 14px; font: 500 12px var(--mono); color: var(--cyan); }
 
+  /* use cases */
+  .mesh { margin: 56px 0 0; border: 1px solid var(--line); border-radius: 24px; background: radial-gradient(ellipse at 70% 50%, rgba(79,123,255,.12), transparent 60%), var(--panel); padding: 18px; overflow: hidden; }
+  .mesh svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 759px) { .mesh { overflow-x: auto; } .mesh svg { min-width: 700px; } }
+  .mesh .paths path { animation: dash 1.4s linear infinite; opacity: .75; }
+  .mesh .caller rect { fill: rgba(255,255,255,.05); stroke: rgba(255,255,255,.16); }
+  .mesh .machine rect { fill: rgba(79,123,255,.12); stroke: rgba(126,160,255,.45); }
+  .mesh .machine rect.db { fill: #2547d0; stroke: none; }
+  .mesh .t { fill: #eef1fb; font-size: 15px; font-weight: 600; }
+  .mesh .s { fill: #8a92b0; font-size: 12px; }
+  .mesh .b { fill: #fff; font-size: 12px; font-weight: 600; }
+  .mesh .lbl { fill: #3ef0a1; font-size: 11px; letter-spacing: .1em; }
+  .mesh .dots circle { filter: drop-shadow(0 0 6px currentColor); }
+  .uses { margin-top: 18px; display: grid; gap: 14px; }
+  @media (min-width: 760px) { .uses { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1100px) { .uses { grid-template-columns: 1fr 1fr 1fr; } }
+  .route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 500 12.5px var(--mono); }
+  .route span { padding: 5px 10px; border-radius: 999px; background: rgba(79,123,255,.14); border: 1px solid rgba(126,160,255,.3); color: #dbe3ff; }
+  .route i { font-style: normal; color: var(--live); font-size: 15px; }
+  .use p { margin-top: 14px; }
+
   /* steps */
   .steps { position: relative; margin-top: 64px; display: grid; gap: 34px; }
   @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, 1fr); gap: 28px; } }
@@ -227,7 +248,13 @@
 
   /* live */
   .live { margin-top: 56px; display: grid; gap: 18px; }
-  @media (min-width: 960px) { .live { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 960px) { .live { grid-template-columns: 1fr 1fr; } .live .card.wide { grid-column: 1 / -1; } }
+  .qa { margin-top: 18px; display: grid; gap: 10px; }
+  @media (min-width: 760px) { .qa { grid-template-columns: 1fr 1fr; } }
+  .qbox { border: 1px solid var(--line); border-radius: 14px; background: #070a16; padding: 16px 18px; font: 12.5px/1.7 var(--mono); color: #c3c9de; }
+  .qbox .h { color: var(--faint); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px; }
+  .qbox .sel { color: #06120c; background: var(--live); border-radius: 4px; padding: 0 5px; }
+  .qbox .you { color: #fff; }
   .badge { display: inline-block; font: 600 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: #2b1d00; background: var(--warn); border-radius: 999px; padding: 5px 9px; margin-left: 10px; vertical-align: 4px; }
   .badge.ok { background: var(--live); color: #06120c; }
   pre.code { margin: 18px 0 0; background: #070a16; border: 1px solid var(--line); color: #dfe4f5; border-radius: 14px; padding: 18px 20px; overflow-x: auto; font-size: 13px; line-height: 1.8; }
@@ -335,6 +362,7 @@
     <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">DeskBridge</a>
     <nav class="links" aria-label="Sections">
       <a href="#problem">Why</a>
+      <a href="#uses">Use cases</a>
       <a href="#how">How it works</a>
       <a href="#live">Live sessions</a>
       <a href="#screens">Screenshots</a>
@@ -351,9 +379,9 @@
   <div class="orb b" aria-hidden="true"></div>
   <div class="wrap">
     <div class="intro">
-      <a class="pill" href="#live" data-r><b>New</b> Messages from your phone, live in your terminal</a>
-      <h1 data-r style="--d:80ms">Bridge any AI to the computers <span class="grad">on your desk.</span></h1>
-      <p class="lead" data-r style="--d:160ms">DeskBridge is a free, open-source MCP server. Add one URL to Claude, ChatGPT or Cursor and that AI can search your Claude Code, Codex and Gemini CLI sessions, read what was decided, and send a session its next task. From your phone, a train, or another laptop.</p>
+      <a class="pill" href="#live" data-r><b>New</b> Answer a waiting session's question from anywhere</a>
+      <h1 data-r style="--d:80ms">Connect any AI to the AI on <span class="grad">any of your machines.</span></h1>
+      <p class="lead" data-r style="--d:160ms">DeskBridge is a free, open-source MCP server. Run it on a laptop, a desktop or a server, and the Claude Code, Codex and Gemini CLI sessions there become reachable from any other AI: Claude on your phone, ChatGPT, Cursor, an agent on a server, or the AI on your other computer. Find a session, read it, hand it work and answer its questions.</p>
       <div class="cta" data-r style="--d:240ms">
         <a class="btn btn-glow" href="#install">Install and connect</a>
         <a class="btn btn-line" href="https://github.com/ashwinsingh2007/deskbridge">View on GitHub <span aria-hidden="true">↗</span></a>
@@ -426,22 +454,22 @@
   <div class="wrap">
     <div class="head" data-r>
       <p class="eyebrow">The problem</p>
-      <h2>You plan on your phone. The session that knows the code is on your laptop.</h2>
-      <p>Planning often happens away from the desk, in the Claude app or by voice. Every switch means explaining the same context again, and there is no way to tell the session at your desk "do this next" from your phone. DeskBridge closes that gap without sending your code to a third-party service.</p>
+      <h2>Your AI sessions are stuck on the machine they run on.</h2>
+      <p>The Claude Code session that knows the code lives on one laptop. Claude on your phone, ChatGPT, an agent on a server and the AI on your other computer can't see it, so you copy context across by hand every time you switch. DeskBridge makes those sessions reachable from any AI, without sending your code to a third-party service.</p>
     </div>
     <div class="split">
       <div class="card" data-r>
-        <p class="k">Away from the desk</p>
-        <p class="big">Claude on your phone has no idea what your Claude Code session decided an hour ago.</p>
-        <p>So you retype the context, or you wait until you're back.</p>
+        <p class="k">Without DeskBridge</p>
+        <p class="big">Every AI starts from zero. None of them can see what your Claude Code session decided an hour ago.</p>
+        <p>So you retype the context, paste summaries between apps, or wait until you're back at that machine.</p>
       </div>
       <div class="mid" aria-hidden="true" data-r style="--d:120ms">
         <svg viewBox="0 0 60 60"><path d="M6 30h48" stroke="#5fe3ff" stroke-width="2" fill="none"/><path d="M44 22l10 8-10 8" stroke="#5fe3ff" stroke-width="2" fill="none" style="stroke-dasharray:none;animation:none"/></svg>
       </div>
       <div class="card hl" data-r style="--d:200ms">
         <p class="k">With DeskBridge</p>
-        <p class="big">Ask which session worked on it, read what was said, and send it the next task.</p>
-        <p>The reply comes back to the same chat. If the session is open in a terminal, you see it happen there.</p>
+        <p class="big">Any AI can ask which session worked on it, read what was said, and send it the next task.</p>
+        <p>The reply comes back to whoever asked. If the session is open in a terminal, you see it happen there.</p>
       </div>
     </div>
     <div class="asks">
@@ -449,6 +477,64 @@
       <div class="card ask" data-r style="--d:80ms"><q>What did I decide in that session? Summarise the last few messages.</q><span class="tool">get_session_context</span></div>
       <div class="card ask" data-r style="--d:160ms"><q>Send this to that session: add a test for the dead-letter table.</q><span class="tool">send_to_session</span></div>
       <div class="card ask" data-r style="--d:240ms"><q>What changed in the billing-service repo today?</q><span class="tool">git_log</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="uses">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">Use cases</p>
+      <h2>Phone, laptop, server and cloud agents, <span class="grad">all linked.</span></h2>
+      <p>Each machine runs its own DeskBridge with its own address and sign-in. Any AI app that supports remote MCP servers with OAuth can connect to it, and you approve which ones.</p>
+    </div>
+    <figure class="mesh" data-r aria-label="Diagram: Claude on a phone, ChatGPT and Cursor, and an agent on a server connect to DeskBridge on a laptop and on a desktop; the laptop and desktop sessions also reach each other">
+      <svg viewBox="0 0 960 380" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#4f7bff"/><stop offset="1" stop-color="#5fe3ff"/></linearGradient>
+          <radialGradient id="glow"><stop offset="0" stop-color="#5fe3ff" stop-opacity=".9"/><stop offset="1" stop-color="#5fe3ff" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g class="paths" fill="none" stroke="url(#lg)" stroke-width="1.6" stroke-dasharray="5 7">
+          <path id="p1" d="M194 70 C 360 70, 420 120, 600 120"/>
+          <path id="p2" d="M194 190 C 360 190, 420 130, 600 125"/>
+          <path id="p3" d="M194 310 C 360 310, 420 270, 600 265"/>
+          <path id="p4" d="M194 190 C 360 190, 420 255, 600 260"/>
+          <path id="p5" d="M705 150 C 760 190, 760 210, 705 240"/>
+          <path id="p6" d="M194 70 C 380 70, 400 250, 600 258"/>
+        </g>
+        <g class="dots">
+          <circle r="5" fill="#5fe3ff"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+          <circle r="5" fill="#5fe3ff"><animateMotion dur="3.8s" begin="0.6s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+          <circle r="5" fill="#3ef0a1"><animateMotion dur="3.5s" begin="1.1s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
+          <circle r="5" fill="#5fe3ff"><animateMotion dur="4.2s" begin="1.8s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion></circle>
+          <circle r="5" fill="#3ef0a1"><animateMotion dur="2.4s" begin=".3s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"><mpath href="#p5"/></animateMotion></circle>
+          <circle r="5" fill="#5fe3ff"><animateMotion dur="4.6s" begin="2.4s" repeatCount="indefinite"><mpath href="#p6"/></animateMotion></circle>
+        </g>
+        <g class="caller" font-family="Inter, sans-serif">
+          <rect x="10" y="44" width="184" height="52" rx="14"/><text x="28" y="66" class="t">Claude on your phone</text><text x="28" y="84" class="s">app or voice</text>
+          <rect x="10" y="164" width="184" height="52" rx="14"/><text x="28" y="186" class="t">ChatGPT, Cursor</text><text x="28" y="204" class="s">any MCP app</text>
+          <rect x="10" y="284" width="184" height="52" rx="14"/><text x="28" y="306" class="t">Agent on a server</text><text x="28" y="324" class="s">nightly jobs, CI</text>
+        </g>
+        <g class="machine" font-family="Inter, sans-serif">
+          <rect x="600" y="80" width="300" height="80" rx="18"/>
+          <text x="624" y="110" class="t">Laptop</text><text x="624" y="132" class="s">Claude Code · Codex · Gemini CLI</text>
+          <rect class="db" x="790" y="96" width="94" height="26" rx="13"/><text x="803" y="114" class="b">DeskBridge</text>
+          <rect x="600" y="228" width="300" height="80" rx="18"/>
+          <text x="624" y="258" class="t">Desktop or server</text><text x="624" y="280" class="s">its own sessions and folders</text>
+          <rect class="db" x="790" y="244" width="94" height="26" rx="13"/><text x="803" y="262" class="b">DeskBridge</text>
+        </g>
+        <text x="760" y="200" class="lbl" font-family="JetBrains Mono, monospace">AI ↔ AI</text>
+      </svg>
+    </figure>
+    <div class="uses">
+      <div class="card use" data-r><div class="route"><span>Your phone</span><i>→</i><span>Laptop Claude Code</span></div><p>"What was I doing in the billing session?" then "tell it to add the missing test". The message appears in the laptop terminal and the reply comes back to the phone.</p></div>
+      <div class="card use" data-r style="--d:60ms"><div class="route"><span>Server agent</span><i>→</i><span>Laptop sessions</span></div><p>A nightly agent asks your laptop's sessions what changed today and writes the standup, or hands a failing CI job to the session that owns that code.</p></div>
+      <div class="card use" data-r style="--d:120ms"><div class="route"><span>One computer's AI</span><i>↔</i><span>Another's</span></div><p>Claude Code on your desktop asks the session on your laptop how it set up the auth flow, instead of you copying context across.</p></div>
+      <div class="card use" data-r><div class="route"><span>ChatGPT, Cursor, Claude</span><i>→</i><span>Local agents</span></div><p>Plan in ChatGPT, then send the plan to the Codex session that has the repo open. Review in Cursor with the context of the Claude Code session that wrote the code.</p></div>
+      <div class="card use" data-r style="--d:60ms"><div class="route"><span>You, away</span><i>→</i><span>A waiting session</span></div><p>The session asks "Use Postgres or SQLite?" or "Allow npm publish?". You see the full question and its options on your phone and answer there.</p></div>
+      <div class="card use" data-r style="--d:120ms"><div class="route"><span>A teammate</span><i>→</i><span>Your sessions</span></div><p>Hand off with "read the last 30 messages of the payments session and continue from there", with no written summary.</p></div>
     </div>
   </div>
 </section>
@@ -480,10 +566,19 @@
   <div class="wrap">
     <div class="head" data-r>
       <p class="eyebrow">Live sessions</p>
-      <h2>Send from your phone. <span class="grad">Watch it happen</span> in your terminal.</h2>
-      <p>DeskBridge reads the session files each tool already keeps, so every session is listed and searchable with no special setup. Two features make sending work feel live.</p>
+      <h2>Send from anywhere. <span class="grad">Watch it happen</span> in your terminal.</h2>
+      <p>DeskBridge reads the session files each tool already keeps, so every session is listed and searchable with no special setup. Three features make sending work feel live.</p>
     </div>
     <div class="live">
+      <div class="card wide" data-r>
+        <h3>Answer a waiting session from anywhere<span class="badge ok">macOS tested</span></h3>
+        <p>When a session started with <code>deskbridge claude</code> stops to ask something, such as a multiple-choice question or "Do you want to run npm publish?", your phone sees the full question and every option. Answer with an option or typed text, and DeskBridge types it into that terminal, exactly as you would. Your own keyboard keeps working; the first answer wins.</p>
+        <div class="qa">
+          <div class="qbox"><div class="h">In the laptop terminal</div>Which database should the cache use?<br>&nbsp;&nbsp;1. Postgres<br>&nbsp;&nbsp;<span class="sel">2. SQLite</span><br>&nbsp;&nbsp;3. Type something else</div>
+          <div class="qbox"><div class="h">From Claude on your phone</div><span class="you">"What is my billing session waiting on?"</span><br>→ list_pending<br><span class="you">"Pick SQLite."</span><br>→ answer_question · typed into the terminal</div>
+        </div>
+        <p style="font-size:14px;margin-top:14px">Uses the node-pty package, which installs with DeskBridge on macOS and Windows; Linux needs a C++ build toolchain. Without it, messages still arrive live and questions are answered at the terminal.</p>
+      </div>
       <div class="card" data-r>
         <h3>deskbridge claude<span class="badge ok">macOS tested</span></h3>
         <p>Start Claude Code through DeskBridge, with any flags you normally use. You get the normal Claude Code screen. A message from your phone appears in that terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. Your global Claude Code settings are not changed. Linux and Windows are not tested yet.</p>
@@ -517,6 +612,7 @@
       <div class="card" data-r style="--d:60ms"><div class="names"><code>search_sessions</code></div><p>Which session talked about something, across every tool, with a snippet.</p></div>
       <div class="card" data-r style="--d:120ms"><div class="names"><code>get_session_context</code></div><p>The latest messages of one session, so you pick up where you left off.</p></div>
       <div class="card" data-r><div class="names"><code>send_to_session</code><code>get_job</code><code>cancel_job</code></div><p>Send a message live into an open session, or as a background job you can check or stop.</p></div>
+      <div class="card" data-r style="--d:60ms"><div class="names"><code>list_pending</code><code>answer_question</code></div><p>What live sessions are waiting on, with the full question and options, and a way to answer it.</p></div>
       <div class="card" data-r style="--d:60ms"><div class="names"><code>run_agent</code><code>answer_approval</code><code>get_run</code></div><p>Beta. Live runs that stream every step and stop for your approval before risky ones.</p></div>
       <div class="card" data-r style="--d:120ms"><div class="names"><code>list_dir</code><code>read_file</code><code>git_log</code></div><p>Read files and git history in shared folders. Read only.</p></div>
     </div>
@@ -654,6 +750,8 @@ deskbridge">Copy</button>
       <details><summary>Which AI apps can connect?</summary><p>Any app that supports remote MCP servers with OAuth: Claude on the web, desktop and phone, ChatGPT with custom connectors, Cursor, VS Code and MCP-capable command-line tools. You approve each one in the dashboard.</p></details>
       <details><summary>Which coding agents does it read?</summary><p>Claude Code is stable; Codex and Gemini CLI are in beta. DeskBridge lists their sessions, shows the latest messages of one, searches across all of them, and can send a message into a session and return the reply.</p></details>
       <details><summary>Will a message from my phone show up in my open terminal?</summary><p>Yes, if you started Claude Code with <code>deskbridge claude</code>. The message appears as a new turn and the reply goes back to the app. Other sessions get the task as a background job instead. Live delivery is tested on macOS so far.</p></details>
+      <details><summary>Can I answer a session's question from my phone?</summary><p>Yes, for sessions started with <code>deskbridge claude</code>. Ask what is waiting, and the AI calls <code>list_pending</code> to show the full question and options. Your answer, an option or typed text, is typed into that terminal. This is tested on macOS.</p></details>
+      <details><summary>Can an agent on a server or another computer use it?</summary><p>Yes. Any MCP client with OAuth can connect, including Claude Code, Codex or Gemini CLI on another machine. Run DeskBridge on each machine you want to reach, each with its own address, and turn on "Apps on a computer" in the dashboard.</p></details>
       <details><summary>Does my code go through someone else's server?</summary><p>No. Requests go from the AI app through your own Cloudflare Tunnel to your computer. DeskBridge has no hosted part. The AI app sees what its tools return, as with any connector.</p></details>
       <details><summary>Do I need my own domain?</summary><p>No. The quick tunnel gives you a free address with no account, though it changes when DeskBridge restarts. A domain on Cloudflare gives you an address that never changes, which suits a connector you keep.</p></details>
       <details><summary>Can the AI change my files?</summary><p>Not by default. File tools are read only. Only the task tools can change things, through your coding agent, and they are off until you turn on "Sending tasks" and choose a permission mode. Live runs (beta) stop and ask before each risky step.</p></details>
@@ -665,7 +763,7 @@ deskbridge">Copy</button>
 
 <section class="final">
   <div class="wrap">
-    <h2 data-r>Your sessions, <span class="grad">reachable from any AI.</span></h2>
+    <h2 data-r>Every session, <span class="grad">reachable from any AI.</span></h2>
     <p data-r style="--d:80ms">Free and open source. Runs on your computer, behind your own tunnel.</p>
     <div class="cta" data-r style="--d:160ms">
       <div class="cmd"><span><span class="p">$</span> git clone https://github.com/ashwinsingh2007/deskbridge</span><button type="button" class="copy" data-copy="git clone https://github.com/ashwinsingh2007/deskbridge">Copy</button></div>
