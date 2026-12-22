@@ -156,7 +156,10 @@ describe('OAuth + MCP over HTTP', () => {
   }
 
   async function login(clientId: string, password: string) {
-    const page = await (await fetch(authorizeUrl(clientId))).text();
+    const res = await fetch(authorizeUrl(clientId));
+    // The sign-in form must be allowed to redirect back to the app (CSP form-action covers redirects).
+    expect(res.headers.get('content-security-policy')).toContain(`form-action 'self' ${new URL(redirect).origin}`);
+    const page = await res.text();
     const request = /name="request" value="([^"]+)"/.exec(page)![1];
     return fetch(`${base}/login`, {
       method: 'POST',

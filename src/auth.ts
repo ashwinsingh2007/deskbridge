@@ -205,7 +205,10 @@ export class BridgeAuthProvider implements OAuthServerProvider {
       );
     }
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
+    // form-action also governs where the form's redirect may go, so allow exactly the app's callback origin.
+    const cb = new URL(params.redirectUri);
+    const cbSource = cb.protocol === 'http:' || cb.protocol === 'https:' ? cb.origin : cb.protocol;
+    res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${cbSource}`);
     if (!this.cfg.passwordHash) {
       res.status(503).send(page('Not set up', '<h1>Not set up</h1><p>Open the DeskBridge dashboard on that computer and set a password first.</p>'));
       return;
