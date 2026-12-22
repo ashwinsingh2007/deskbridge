@@ -2,6 +2,16 @@
 
 Notable changes to DeskBridge are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.2 - 2026-12-22
+
+### Added
+
+- README: a step-by-step tutorial, "Connect through Cloudflare Tunnel", covering the DeskBridge-managed tunnel and running `cloudflared` yourself, with optional Cloudflare Access and IP allow-list setups and a troubleshooting table.
+
+### Fixed
+
+- README: the "How a message reaches a session" diagram is now an image, so it shows on npm as well as GitHub. Its Mermaid source is in `docs/diagrams/`.
+
 ## 0.3.1 - 2026-12-22
 
 ### Fixed

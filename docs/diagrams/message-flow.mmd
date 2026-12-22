@@ -1,0 +1,10 @@
+flowchart TD
+    A["send_to_session from your phone"] --> B{"Is the session open in a terminal?"}
+    B -- "yes, started with deskbridge claude" --> C["Posted into that terminal: shows up live as a new turn"]
+    C --> D["Reply read from the session and sent back to the app"]
+    B -- no --> E["Background job: claude ‑p ‑‑resume"]
+    E --> F{"Used in the last 2 minutes?"}
+    F -- yes --> G["Runs in a fork, so the open conversation is not touched"]
+    F -- no --> H["Continues the same session"]
+    G --> I["Reply returned, or a job id for get_job if it takes long"]
+    H --> I

@@ -72,18 +72,9 @@ Only sessions whose working folder is inside a shared folder are shown. `search_
 
 ### How a message reaches a session
 
-```mermaid
-flowchart TD
-    A[send_to_session from your phone] --> B{Is the session open<br/>in a terminal?}
-    B -- "yes, started with<br/>deskbridge claude" --> C[Posted into that terminal<br/>shows up live as a new turn]
-    C --> D[Reply read from the session<br/>and sent back to the app]
-    B -- no --> E[Background job<br/>claude -p --resume]
-    E --> F{Was it used in the<br/>last 2 minutes?}
-    F -- yes --> G[Runs in a fork, so the<br/>open conversation is not touched]
-    F -- no --> H[Continues the same session]
-    G --> I[Reply returned, or a job id<br/>for get_job if it takes long]
-    H --> I
-```
+<img src="https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/message-flow.png" width="560" alt="How a message reaches a session: if the session was started with deskbridge claude and is open in a terminal, the message is posted there live and the reply is sent back. Otherwise a background job runs claude -p --resume, in a fork if the session was used in the last 2 minutes, and returns the reply or a job id for get_job.">
+
+The diagram source is in [docs/diagrams/message-flow.mmd](https://github.com/ashwinsingh2007/deskbridge/blob/main/docs/diagrams/message-flow.mmd).
 
 - **Live delivery.** Start Claude Code with `deskbridge claude` (plus any flags you normally use, for example `deskbridge claude --dangerously-skip-permissions`). You get the normal Claude Code screen. A message from your phone appears in that terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. This uses Claude Code's own per-session inbox and token; your global Claude Code settings are not changed. A message can't answer a permission prompt or dialog that is open in the terminal; DeskBridge reports that instead.
 - **Background jobs.** For every other session, DeskBridge runs the tool headless (`claude -p`, `codex exec`, `gemini -p`) in the session's folder. It waits up to 50 seconds; longer work returns a job id you can check with `get_job` or watch in the dashboard. The same task sent twice within five minutes is not started twice.
@@ -142,7 +133,7 @@ AI apps run in the cloud and can't reach `localhost`, so DeskBridge needs a publ
 | Changes | Never | On every restart, so you reconnect the app |
 | Setup | Download `cloudflared`, log in to Cloudflare, connect: one button each | One button |
 
-From a terminal instead: `deskbridge tunnel your-tunnel.example.com` or `deskbridge tunnel quick`.
+From a terminal instead: `deskbridge tunnel your-tunnel.example.com` or `deskbridge tunnel quick`. For every step, including running `cloudflared` yourself, see [Connect through Cloudflare Tunnel](#connect-through-cloudflare-tunnel).
 
 ### 4. Add the connector to Claude
 
@@ -165,6 +156,137 @@ Switch the app on first in the dashboard (Connected apps → Which apps may conn
 | ChatGPT | Settings → Connectors (developer mode), add an MCP server with OAuth |
 | Cursor | Settings → MCP → add a server |
 | Claude Code, Codex, Gemini CLI on another machine | Add a remote HTTP MCP server; switch on "Apps on a computer" in the dashboard |
+
+## Connect through Cloudflare Tunnel
+
+This tutorial puts DeskBridge on your own address, for example `https://bridge.example.com`, so Claude and other AI apps can reach it from anywhere. Cloudflare Tunnel makes an outgoing connection from your computer to Cloudflare, so you don't open any port on your router, and the address never changes.
+
+### What you need
+
+- A free [Cloudflare account](https://dash.cloudflare.com/sign-up).
+- A domain whose DNS is on Cloudflare (its nameservers point to Cloudflare). A subdomain such as `bridge.example.com` is enough; the rest of the domain keeps working as before.
+- DeskBridge installed, with a password and at least one shared folder (steps 1 and 2 above).
+- A subdomain that isn't in use yet. Don't reuse a name that already has a DNS record.
+
+### The easy way: let DeskBridge run the tunnel
+
+In the dashboard, open the setup guide's "Put the computer online" step and choose your own address. Or from a terminal:
+
+```sh
+deskbridge tunnel bridge.example.com
+deskbridge install                   # start DeskBridge, and with it the tunnel, at login
+```
+
+DeskBridge downloads `cloudflared` if it isn't installed, opens Cloudflare in your browser so you can log in and pick the domain, creates a tunnel named `deskbridge`, points `bridge.example.com` at it, and keeps the tunnel running while DeskBridge runs. It replaces any existing DNS record with that exact name, so use a new subdomain. Then skip to [step 8](#8-check-it-from-outside).
+
+### The manual way: run cloudflared yourself
+
+Use this if you already run `cloudflared` for other services, or want the tunnel managed apart from DeskBridge. The commands are for macOS; on Linux and Windows, install `cloudflared` from [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and the rest is the same.
+
+#### 1. Install cloudflared
+
+```sh
+brew install cloudflared
+cloudflared --version
+```
+
+#### 2. Log in to Cloudflare
+
+```sh
+cloudflared tunnel login
+```
+
+A browser window opens. Pick the domain you want to use. This saves a certificate to `~/.cloudflared/cert.pem`.
+
+#### 3. Create a named tunnel
+
+```sh
+cloudflared tunnel create deskbridge
+```
+
+This prints the tunnel's ID and saves its credentials to `~/.cloudflared/<TUNNEL-ID>.json`. Keep that file private: anyone who has it can run your tunnel.
+
+#### 4. Point a subdomain at the tunnel
+
+```sh
+cloudflared tunnel route dns deskbridge bridge.example.com
+```
+
+This adds a CNAME record for `bridge.example.com` in your Cloudflare DNS. If a record with that name already exists, the command stops instead of changing it.
+
+#### 5. Write the tunnel's config file
+
+Create `~/.cloudflared/config.yml`. DeskBridge listens on port 8787 unless you changed `port` in its config.
+
+```yaml
+tunnel: deskbridge
+credentials-file: /Users/you/.cloudflared/<TUNNEL-ID>.json
+
+ingress:
+  - hostname: bridge.example.com
+    service: http://localhost:8787
+  - service: http_status:404
+```
+
+Check it, then try it in the foreground (Ctrl+C to stop):
+
+```sh
+cloudflared tunnel ingress validate
+cloudflared tunnel run deskbridge
+```
+
+#### 6. Tell DeskBridge its public address
+
+DeskBridge only answers requests for the address it knows, and uses it for sign-in links. Add it to `~/.deskbridge/config.json`, and leave the tunnel to `cloudflared`:
+
+```json
+{
+  "publicUrl": "https://bridge.example.com",
+  "tunnel": { "mode": "none" }
+}
+```
+
+Keep the other settings in the file as they are. Then restart DeskBridge (`deskbridge start`, or see [Troubleshooting](#troubleshooting) if it runs at login).
+
+#### 7. Run both at startup
+
+```sh
+cloudflared service install          # macOS: starts the tunnel at login, using ~/.cloudflared/config.yml
+deskbridge install                   # starts DeskBridge at login
+```
+
+On Linux, `sudo cloudflared service install` sets up a systemd service that reads `/etc/cloudflared/config.yml`; copy your config there and point `credentials-file` at a path the service can read. On Windows, `cloudflared service install` sets up a Windows service.
+
+### 8. Check it from outside
+
+```sh
+curl https://bridge.example.com/healthz
+```
+
+You should see `{"ok":true,"name":"deskbridge",...}`. Try it from your phone on mobile data too, so you know it works away from your home network.
+
+### 9. Optional: limit who can reach it
+
+DeskBridge already requires a sign-in, and only apps you approved can connect. If you want a second layer at Cloudflare, keep in mind that two kinds of traffic use the address: Claude's servers call `/mcp` and the token endpoints, and your own browser opens the sign-in page (`/authorize` and `/login`) once when you connect.
+
+- **Cloudflare Access on the sign-in page.** In Cloudflare Zero Trust, add a self-hosted application for `bridge.example.com/authorize` and `bridge.example.com/login` with a policy that allows only your email. Then the sign-in page asks for a Cloudflare login first. Don't put Access on the whole hostname or on `/mcp`: Claude's servers can't complete an Access login, so the connector would stop working.
+- **IP allow-list.** Anthropic publishes the addresses Claude uses to call MCP servers on its [IP addresses page](https://platform.claude.com/docs/en/api/ip-addresses). A Cloudflare WAF custom rule can block requests that come from other addresses, except to `/authorize` and `/login`, for example: `not ip.src in {<Anthropic outbound ranges>} and not http.request.uri.path in {"/authorize" "/login"}` → Block. If you also connect ChatGPT, Cursor or another app, add its addresses too.
+
+### 10. Add it to Claude and sign in
+
+Follow [step 4 of the setup](#4-add-the-connector-to-claude) with `https://bridge.example.com/mcp`: Add custom connector, paste the URL, click **Connect**, enter your DeskBridge password and click **Allow**.
+
+### Tunnel troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| Cloudflare error 1033 | The tunnel isn't connected. Run `cloudflared tunnel info deskbridge`; if it shows no connections, start it (`cloudflared tunnel run deskbridge`, or check the service). |
+| 502 Bad Gateway | The tunnel is up but can't reach DeskBridge. Make sure DeskBridge is running and the port in `config.yml` matches DeskBridge's port (8787 by default). |
+| `route dns` says the record already exists | That name is taken. Pick another subdomain, or remove the old record in the Cloudflare dashboard only if you're sure nothing uses it. |
+| The name doesn't resolve | Check that the domain's nameservers are Cloudflare's, and give a new record a few minutes. `dig bridge.example.com` should return Cloudflare addresses. |
+| `/healthz` works but Claude can't connect, or you get a 403 | DeskBridge doesn't know its public address. Set `publicUrl` (step 6) and restart DeskBridge. |
+| Two tunnels fight over the same name | Use one way, not both. With your own `cloudflared`, set `"tunnel": { "mode": "none" }` in DeskBridge's config. |
+| The connector broke after adding Access or a WAF rule | The rule also covers `/mcp` or Claude's addresses. Limit Access to `/authorize` and `/login`, and check the allow-list against Anthropic's current IP ranges. |
 
 ## Screenshots
 
