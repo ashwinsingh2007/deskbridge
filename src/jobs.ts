@@ -187,6 +187,22 @@ export class JobRunner extends EventEmitter {
     rmSync(this.file(jobId, 'err'), { force: true });
   }
 
+  /**
+   * A job with the same message for the same place that is still running, or started in the
+   * last few minutes. AI apps sometimes send the same call twice; two copies would fight over files.
+   */
+  findDuplicate(req: { agent: string; cwd: string; message: string; resumeSessionId?: string }, withinMs = 5 * 60_000): Job | undefined {
+    const now = Date.now();
+    return this.list(50).find(
+      (j) =>
+        j.agent === req.agent &&
+        j.cwd === req.cwd &&
+        j.message.trim() === req.message.trim() &&
+        (j.resumedSession ?? '') === (req.resumeSessionId ?? '') &&
+        (j.status === 'running' || now - Date.parse(j.startedAt) < withinMs),
+    );
+  }
+
   start(req: StartRequest): Job {
     if (this.live.size >= this.opts.maxConcurrent) {
       throw new Error(`Already running ${this.live.size} jobs (limit ${this.opts.maxConcurrent}). Wait for one to finish.`);

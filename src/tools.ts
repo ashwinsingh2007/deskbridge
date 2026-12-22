@@ -387,6 +387,14 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
         } else {
           throw new Error('Give sessionId to continue a session, or path to start one.');
         }
+        const dup = jobs.findDuplicate({ agent: adapter.id, cwd, message: a.message, resumeSessionId: adapter.canResume ? a.sessionId : undefined });
+        if (dup) {
+          const job = dup.status === 'running' ? await waitFor(jobs, dup.jobId, a.waitSeconds ?? 20) : dup;
+          return {
+            text: `This exact task was already sent ${dup.status === 'running' ? 'and is still running' : 'a few minutes ago'}, so no second copy was started. ${job.status === 'running' ? `Call get_job with jobId ${job.jobId}.` : ''}\n${DATA_NOTE}\n${JSON.stringify(jobView(job), null, 2)}`,
+            summary: `${adapter.label}: duplicate of ${dup.jobId.slice(0, 8)}, not started again`,
+          };
+        }
         const started = jobs.start({ adapter, cwd, message: a.message, resumeSessionId: a.sessionId, fork, clientName: ctx.clientName });
         const job = await waitFor(jobs, started.jobId, a.waitSeconds ?? 20);
         const tail = job.status === 'running' ? `Still running. Call get_job with jobId ${job.jobId}.` : '';

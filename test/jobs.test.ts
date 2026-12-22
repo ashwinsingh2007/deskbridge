@@ -82,6 +82,16 @@ describe('JobRunner', () => {
     expect(done.status).toBe('cancelled');
   });
 
+  it('spots a duplicate of a running or recent job', async () => {
+    const r = runner();
+    const job = r.start({ adapter: claude(), cwd: tmp, message: 'sleep', fork: false });
+    expect(r.findDuplicate({ agent: 'claude-code', cwd: tmp, message: ' sleep ' })?.jobId).toBe(job.jobId);
+    expect(r.findDuplicate({ agent: 'claude-code', cwd: tmp, message: 'something else' })).toBeUndefined();
+    expect(r.findDuplicate({ agent: 'claude-code', cwd: tmp, message: 'sleep', resumeSessionId: 'other' })).toBeUndefined();
+    r.cancel(job.jobId);
+    await settle(r, job.jobId);
+  });
+
   it('times out long jobs', async () => {
     const r = runner({ timeoutMinutes: 0.005 }); // 0.3 s
     const done = await settle(r, r.start({ adapter: claude(), cwd: tmp, message: 'sleep', fork: false }).jobId);
