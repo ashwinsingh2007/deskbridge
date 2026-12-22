@@ -185,7 +185,7 @@ In the dashboard, open the setup guide's "Go online" step and choose **Your own 
 6. **Copy the MCP URL**, for example `https://brave-falcon.example.com/mcp`.
 7. **Add it to Claude** as a custom connector: see [step 4 of the setup](#4-add-the-connector-to-claude).
 
-DeskBridge never replaces a DNS record that something else uses. The one record it can move is one that points to another DeskBridge tunnel made on the same computer, and it asks you first.
+DeskBridge never replaces a DNS record that something else uses. The one kind of record it can move is one that points to another DeskBridge tunnel in your own Cloudflare account, and it asks you first.
 
 Or from a terminal, with a name you choose:
 
@@ -201,7 +201,7 @@ The tunnel runs while DeskBridge runs. To check it, skip to [step 8](#8-check-it
 Each computer gets its own tunnel and its own address, on the same Cloudflare account and domain:
 
 1. Install DeskBridge on the second computer and follow the same steps. Log in to the same Cloudflare account and pick the same domain.
-2. Keep the suggested address or type another unused one, for example `calm-otter.example.com`. The first computer's address shows as already in use, and its tunnel is left alone.
+2. Keep the suggested address or type another unused one, for example `calm-otter.example.com`. Don't use the first computer's address: DeskBridge warns you that it points to another computer, and moves it only if you confirm.
 3. Add the second address to Claude as another custom connector, with a name that tells the two apart.
 
 Set up the second computer from scratch: don't copy `~/.deskbridge` or `~/.cloudflared` to it, because they hold the first computer's tunnel and sign-ins.
@@ -312,6 +312,7 @@ Follow [step 4 of the setup](#4-add-the-connector-to-claude) with `https://bridg
 | `route dns` says the record already exists | That name is taken. Pick another subdomain, or remove the old record in the Cloudflare dashboard only if you're sure nothing uses it. |
 | The dashboard says the address is already in use | It has a DNS record in Cloudflare, perhaps for your other computer. Click **Suggest another** or type an unused name. |
 | The address must end in another domain | The Cloudflare login covers one domain. To use a different one, move `~/.cloudflared/cert.pem` somewhere else, reload the dashboard and log in again. |
+| A second computer shows "tunnel credentials file not found", or its address answers "Invalid host" | DeskBridge 0.3.2 and earlier shared one tunnel between computers. Update DeskBridge on the second computer, enter its address in the dashboard, click **Connect** and confirm the move. It then gets its own tunnel. |
 | The name doesn't resolve | Check that the domain's nameservers are Cloudflare's, and give a new record a few minutes. `dig bridge.example.com` should return Cloudflare addresses. |
 | `/healthz` works but Claude can't connect, or you get a 403 | DeskBridge doesn't know its public address. Set `publicUrl` (step 6) and restart DeskBridge. |
 | Two tunnels fight over the same name | Use one way, not both. With your own `cloudflared`, set `"tunnel": { "mode": "none" }` in DeskBridge's config. |

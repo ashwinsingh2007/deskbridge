@@ -6,7 +6,7 @@ import type { Server } from 'node:http';
 import { ADJECTIVES, NOUNS, friendlyName, machineTunnelName } from '../src/names.js';
 import { readCert } from '../src/cloudflare.js';
 import { parseConfig, applyEnv, patchConfigFile } from '../src/config.js';
-import { TunnelManager, type TunnelState } from '../src/tunnel.js';
+import { TunnelManager, lastError, type TunnelState } from '../src/tunnel.js';
 import { Runtime } from '../src/runtime.js';
 import { buildDashboard } from '../src/dashboard.js';
 
@@ -54,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.FAKE_CF_DIR;
   delete process.env.FAKE_CF_LOGIN_FAILS;
+  delete process.env.FAKE_CF_RUN_FAILS;
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -155,7 +156,7 @@ describe('setup', () => {
   it('a second computer on the account leaves the first one alone', async () => {
     const first = { tunnels: [{ id: OLD, name: 'deskbridge' }], dns: [record('bridge.example.com', `${OLD}.cfargotunnel.com`)] };
     write(first); // no key file: that tunnel was made elsewhere
-    await expect(manager().setup(settings({ hostname: 'bridge.example.com' }), true)).rejects.toMatchObject({ code: 'taken' });
+    await expect(manager().setup(settings({ hostname: 'bridge.example.com' }))).rejects.toMatchObject({ code: 'confirm_overwrite', message: expect.stringContaining('another computer') });
     expect(changes()).toEqual([]);
     // Even when the first computer's config was copied over, with its tunnel name.
     const made = await manager().setup(settings({ name: 'deskbridge', hostname: 'calm-otter.example.com' }));
@@ -171,6 +172,28 @@ describe('setup', () => {
     expect((await manager().check(s, 'bridge.example.com')).status).toBe('current');
     expect(await manager().setup(s)).toEqual({ hostname: 'bridge.example.com', name: 'deskbridge' });
     expect(changes()).toEqual([]);
+  });
+
+  it('never moves a record of another kind of tunnel, another account, or no tunnel', async () => {
+    write({
+      tunnels: [{ id: OTHER, name: 'homelab' }],
+      dns: [record('lab.example.com', `${OTHER}.cfargotunnel.com`), record('gone.example.com', `${OLD}.cfargotunnel.com`), record('web.example.com', '192.0.2.1', 'A')],
+    });
+    const before = read().dns;
+    for (const h of ['lab', 'gone', 'web']) await expect(manager().setup(settings({ hostname: `${h}.example.com` }), true)).rejects.toMatchObject({ code: 'taken' });
+    expect(changes()).toEqual([]);
+    expect(read().dns).toEqual(before);
+  });
+
+  it("only counts a key named in cloudflared's config when it is this tunnel's", async () => {
+    write({ tunnels: [{ id: OLD, name: 'deskbridge' }] });
+    const cred = join(tmp, 'elsewhere.json');
+    writeFileSync(join(cfDir, 'config.yml'), `tunnel: x\ncredentials-file: ${cred}\n`);
+    const s = settings({ name: 'deskbridge', hostname: 'x.example.com' });
+    writeFileSync(cred, JSON.stringify({ TunnelID: OTHER }));
+    expect((await manager().setup(s)).name).toBe(machineTunnelName(dataDir));
+    writeFileSync(cred, JSON.stringify({ TunnelID: OLD }));
+    expect((await manager().setup({ ...s, hostname: 'y.example.com' })).name).toBe('deskbridge');
   });
 
   it('creates a tunnel with a configured name that does not exist yet', async () => {
@@ -235,13 +258,31 @@ describe('login', () => {
   });
 });
 
+describe('running', () => {
+  it("shows cloudflared's own error, keeps retrying, and forgets both on a new start", async () => {
+    expect(lastError('')).toBeUndefined();
+    write({ tunnels: [{ id: OLD, name: 'deskbridge' }] });
+    key(OLD);
+    process.env.FAKE_CF_RUN_FAILS = 'Unauthorized: Invalid tunnel secret';
+    const m = manager();
+    const s = settings({ mode: 'named', name: 'deskbridge', hostname: 'bridge.example.com' });
+    m.start(s);
+    await expect.poll(() => m.state.error, { timeout: 5000 }).toBe('cloudflared stopped: Unauthorized: Invalid tunnel secret');
+    expect(m.state.retrying).toBe(true);
+    delete process.env.FAKE_CF_RUN_FAILS;
+    m.start(s);
+    await expect.poll(() => m.state.status, { timeout: 5000 }).toBe('on');
+    expect(m.state).toMatchObject({ error: undefined, retrying: false });
+    m.stop();
+  });
+});
+
 describe('dashboard tunnel setup', () => {
-  it('suggests, checks, connects and saves the tunnel name', async () => {
+  async function boot(tunnel: object) {
     const port = 22500 + Math.floor(Math.random() * 1000);
     const cfgFile = join(tmp, 'config.json');
     const off = { enabled: false };
-    writeFileSync(cfgFile, JSON.stringify({ port: port - 1, dashboardPort: port, dataDir, agents: { codex: off, gemini: off, 'claude-code': off }, tunnel: { bin: BIN } }));
-    write({ dns: [record('used.example.com', '192.0.2.1', 'A')] });
+    writeFileSync(cfgFile, JSON.stringify({ port: port - 1, dashboardPort: port, dataDir, agents: { codex: off, gemini: off, 'claude-code': off }, tunnel: { bin: BIN, ...tunnel } }));
     const rt = new Runtime(cfgFile);
     rt.tunnel.opts = { cfDir, fetch: mockFetch };
     const { app, key: k } = buildDashboard(rt);
@@ -253,20 +294,59 @@ describe('dashboard tunnel setup', () => {
       const r = await fetch(`http://127.0.0.1:${port}/api/tunnel/${path}`, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
       return { status: r.status, body: await r.json() };
     };
+    const saved = () => JSON.parse(readFileSync(cfgFile, 'utf8')).tunnel;
+    const close = () => {
+      rt.stop();
+      srv.close();
+    };
+    return { rt, call, saved, close };
+  }
+
+  it('suggests, checks, connects and saves the tunnel name', async () => {
+    write({ dns: [record('used.example.com', '192.0.2.1', 'A')] });
+    const { rt, call, saved, close } = await boot({});
     try {
       const s = await call('suggest');
       expect(s.body.zone).toBe('example.com');
       expect(s.body.hostname).toMatch(/^[a-z]+-[a-z]+\.example\.com$/);
       expect((await call('check', { hostname: 'used' })).body.status).toBe('taken');
       expect(await call('setup', { hostname: 'used.example.com', confirmOverwrite: true })).toMatchObject({ status: 400, body: { code: 'taken' } });
-      expect(JSON.parse(readFileSync(cfgFile, 'utf8')).tunnel).toEqual({ bin: BIN });
+      expect(saved()).toEqual({ bin: BIN });
       const ok = await call('setup', { hostname: s.body.hostname });
       expect(ok.body.connectorUrl).toBe(`https://${s.body.hostname}/mcp`);
-      expect(JSON.parse(readFileSync(cfgFile, 'utf8')).tunnel).toEqual({ bin: BIN, mode: 'named', hostname: s.body.hostname, name: machineTunnelName(dataDir) });
+      expect(saved()).toEqual({ bin: BIN, mode: 'named', hostname: s.body.hostname, name: machineTunnelName(dataDir) });
       await expect.poll(() => rt.tunnel.state.status, { timeout: 5000 }).toBe('on');
     } finally {
-      rt.stop();
-      srv.close();
+      close();
+    }
+  });
+
+  it("frees a second computer that 0.3.2 put on the first one's tunnel", async () => {
+    // What 0.3.2 left: both addresses on the first computer's tunnel, whose key isn't here.
+    const first = record('bridge.example.com', `${OLD}.cfargotunnel.com`);
+    write({ tunnels: [{ id: OLD, name: 'deskbridge' }], dns: [first, record('second.example.com', `${OLD}.cfargotunnel.com`)] });
+    const { rt, call, saved, close } = await boot({ mode: 'named', hostname: 'second.example.com' });
+    try {
+      rt.startBackground();
+      await expect.poll(() => rt.tunnel.state.error, { timeout: 5000 }).toContain('tunnel credentials file not found');
+      expect(rt.tunnel.state).toMatchObject({ status: 'error', retrying: false });
+
+      const ask = await call('setup', { hostname: 'second.example.com' });
+      expect(ask).toMatchObject({ status: 400, body: { code: 'confirm_overwrite', error: expect.stringContaining('another computer') } });
+      expect(changes()).toEqual([]);
+
+      const ok = await call('setup', { hostname: 'second.example.com', confirmOverwrite: true });
+      expect(ok.status).toBe(200);
+      expect(ok.body.tunnel.state.error).toBeUndefined();
+      const name = machineTunnelName(dataDir);
+      expect(saved()).toMatchObject({ mode: 'named', hostname: 'second.example.com', name });
+      await expect.poll(() => rt.tunnel.state.status, { timeout: 5000 }).toBe('on');
+      const s = read();
+      const mine = s.tunnels.find((t) => t.name === name)!;
+      expect(s.dns.find((r) => r.name === 'second.example.com')!.content).toBe(`${mine.id}.cfargotunnel.com`);
+      expect(s.dns.find((r) => r.name === 'bridge.example.com')).toEqual(first);
+    } finally {
+      close();
     }
   });
 });

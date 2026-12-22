@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { homedir, arch, platform } from 'node:os';
 import { findBin } from './agents/index.js';
 import { CloudflareApi, CloudflareDenied, readCert } from './cloudflare.js';
-import { LEGACY_TUNNEL_NAME } from './config.js';
+import { LEGACY_TUNNEL_NAME, expandHome } from './config.js';
 import { friendlyName, machineTunnelName } from './names.js';
 
 const run = promisify(execFile);
@@ -19,6 +19,8 @@ export interface TunnelState {
   url?: string;
   hostname?: string;
   error?: string;
+  /** The tunnel stopped and DeskBridge starts it again by itself. */
+  retrying?: boolean;
   cloudflared?: string;
   loggedIn: boolean;
   /** A Cloudflare login is waiting for the browser. */
@@ -37,7 +39,7 @@ export interface TunnelSettings {
 
 /**
  * free: no DNS record · current: already points at this computer's tunnel · ours: points at
- * another DeskBridge tunnel made on this computer · taken: used by anything else ·
+ * another DeskBridge tunnel in the same Cloudflare account · taken: used by anything else ·
  * unknown: the saved login can't read DNS (cloudflared still refuses to replace a record)
  */
 export type HostStatus = 'free' | 'current' | 'ours' | 'taken' | 'unknown';
@@ -66,13 +68,22 @@ interface TunnelRef {
 const HOSTNAME = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const LOGIN_URL = /https:\/\/dash\.cloudflare\.com\/argotunnel\?[^\s"'<>]+(?=\s)/;
 const TUNNEL_TARGET = /^([0-9a-f-]{36})\.cfargotunnel\.com\.?$/i;
+const NO_KEY = /tunnel credentials file not found|credentials file .*(doesn't exist|not found)/i;
 const QUICK_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
+
+/** The reason cloudflared gave, from the end of its output, without the timestamp and level. */
+export function lastError(output: string): string | undefined {
+  const lines = output.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const line = lines.findLast((l) => /\s(ERR|FTL)\s/.test(l)) ?? lines.findLast((l) => !/\s(INF|WRN|DBG)\s/.test(l));
+  return line?.replace(/^\S+Z\s+(ERR|FTL)\s+/, '').slice(0, 300);
+}
 
 /** Runs cloudflared for DeskBridge and reports the public URL. */
 export class TunnelManager extends EventEmitter {
   private child?: ChildProcess;
   private stopping = false;
   private restarts = 0;
+  private retry?: NodeJS.Timeout;
   private pendingLogin?: Promise<void>;
   state: TunnelState = { mode: 'none', status: 'off', loggedIn: false };
 
@@ -215,10 +226,19 @@ export class TunnelManager extends EventEmitter {
 
   /** Whether this computer holds the key needed to run a tunnel. */
   private hasKey(id: string): boolean {
-    if (process.env.TUNNEL_CRED_FILE || existsSync(join(this.cfDir, `${id}.json`))) return true;
-    return ['config.yml', 'config.yaml'].some((f) => {
+    if (existsSync(join(this.cfDir, `${id}.json`))) return true;
+    // Or kept elsewhere, as named in cloudflared's own settings. It must be this tunnel's key.
+    const files = [process.env.TUNNEL_CRED_FILE];
+    for (const f of ['config.yml', 'config.yaml']) {
       const p = join(this.cfDir, f);
-      return existsSync(p) && /^\s*credentials-file\s*:/m.test(readFileSync(p, 'utf8'));
+      if (existsSync(p)) files.push(/^\s*credentials-file\s*:\s*["']?([^"'#\n]+)/m.exec(readFileSync(p, 'utf8'))?.[1].trim());
+    }
+    return files.some((f) => {
+      try {
+        return !!f && String(JSON.parse(readFileSync(expandHome(f), 'utf8')).TunnelID).toLowerCase() === id.toLowerCase();
+      } catch {
+        return false;
+      }
     });
   }
 
@@ -250,10 +270,17 @@ export class TunnelManager extends EventEmitter {
     if (!records.length) return result('free', `${hostname} is available.`);
     const target = records.length === 1 && records[0].type === 'CNAME' ? TUNNEL_TARGET.exec(records[0].content)?.[1].toLowerCase() : undefined;
     if (target && target === tunnelId) return result('current', `${hostname} already points to this computer.`);
-    if (target && existsSync(join(this.cfDir, `${target}.json`))) {
+    if (target) {
+      // Only finds tunnels in this Cloudflare account.
       const t = await this.findTunnel(bin, '--id', target);
-      if (t && (t.name === settings.name || /^deskbridge(-|$)/.test(t.name))) {
-        return result('ours', `${hostname} points to "${t.name}", another DeskBridge tunnel made on this computer. Connecting moves the address here, and that other tunnel stops being reachable at it.`);
+      const local = !!t && this.hasKey(t.id);
+      if (t && (/^deskbridge(-|$)/.test(t.name) || (local && t.name === settings.name))) {
+        return result(
+          'ours',
+          local
+            ? `${hostname} points to "${t.name}", another DeskBridge tunnel made on this computer. Connecting moves the address here, and that other tunnel stops being reachable at it.`
+            : `${hostname} points to "${t.name}", a DeskBridge tunnel made on another computer in your Cloudflare account. Connecting moves the address to this computer. If the other computer uses this address, it stops being reachable there.`,
+        );
       }
     }
     return result('taken', `${hostname} is already in use: it has a DNS record in Cloudflare. Pick another name. Nothing was changed.`);
@@ -321,6 +348,11 @@ export class TunnelManager extends EventEmitter {
   }
 
   start(settings: TunnelSettings): void {
+    this.restarts = 0;
+    this.launch(settings);
+  }
+
+  private launch(settings: TunnelSettings): void {
     this.stop();
     this.refresh(settings);
     if (settings.mode === 'none') return;
@@ -342,8 +374,10 @@ export class TunnelManager extends EventEmitter {
     this.set({ status: 'starting', error: undefined, url: settings.mode === 'named' ? `https://${settings.hostname}` : undefined });
     const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.child = child;
+    let output = '';
     const onData = (d: Buffer) => {
       const s = d.toString();
+      output = (output + s).slice(-8192);
       const m = QUICK_URL.exec(s);
       if (settings.mode === 'quick' && m && this.state.url !== m[0]) {
         this.set({ url: m[0] });
@@ -351,31 +385,43 @@ export class TunnelManager extends EventEmitter {
       }
       if (/Registered tunnel connection|Connection [0-9a-f-]+ registered/i.test(s)) {
         this.restarts = 0;
-        this.set({ status: 'on' });
+        output = '';
+        this.set({ status: 'on', error: undefined });
         if (settings.mode === 'named') this.emit('url', `https://${settings.hostname}`);
       }
     };
     child.stdout!.on('data', onData);
     child.stderr!.on('data', onData);
     child.on('error', (e) => this.set({ status: 'error', error: e.message }));
-    child.on('exit', (code) => {
+    // "close", not "exit": by then all of its output has been read.
+    child.on('close', (code) => {
       if (this.child !== child) return;
       this.child = undefined;
       if (this.stopping) return this.set({ status: 'off' });
-      this.set({ status: 'error', error: `cloudflared stopped (code ${code}); restarting` });
+      const reason = lastError(output);
+      if (settings.mode === 'named' && NO_KEY.test(output)) {
+        // Trying again can't help: the key is on the computer that made the tunnel.
+        this.set({
+          status: 'error',
+          error: `cloudflared says: "${reason}". The tunnel "${settings.name ?? LEGACY_TUNNEL_NAME}" was made on another computer, so it can't run here. Connect the address again to give this computer its own tunnel.`,
+        });
+        return;
+      }
+      this.set({ status: 'error', retrying: true, error: reason ? `cloudflared stopped: ${reason}` : `cloudflared stopped (code ${code})` });
       const delay = Math.min(60_000, 2000 * 2 ** this.restarts++);
-      setTimeout(() => {
-        if (!this.stopping && !this.child) this.start(settings);
-      }, delay).unref();
+      this.retry = setTimeout(() => this.launch(settings), delay);
+      this.retry.unref();
     });
   }
 
   stop(): void {
     this.stopping = true;
+    // Otherwise a waiting retry could bring back the old settings.
+    clearTimeout(this.retry);
     if (this.child) {
       this.child.kill();
       this.child = undefined;
     }
-    this.set({ status: 'off' });
+    this.set({ status: 'off', error: undefined, retrying: false });
   }
 }

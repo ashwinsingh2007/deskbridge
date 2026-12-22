@@ -17,7 +17,9 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Fixed
 
-- Setup no longer overwrites existing DNS records. The only record it can move is one that points to another DeskBridge tunnel made on the same computer, and only after you confirm.
+- Setup no longer overwrites existing DNS records. The only kind it can move is one that points to another DeskBridge tunnel in the same Cloudflare account, and only after you confirm.
+- A second computer that 0.3.2 had put on the first one's tunnel gets its own tunnel when you connect its address again.
+- When `cloudflared` stops, the dashboard shows its actual error, and doesn't keep retrying when the tunnel's key isn't on this computer.
 
 ## 0.3.2 - 2026-12-22
 

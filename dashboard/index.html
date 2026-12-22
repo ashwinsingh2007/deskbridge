@@ -349,9 +349,9 @@ async function loadSuggestions() {
 
 function stepOnline() {
   const t = T(), mode = S.tunnel.mode === 'none' ? (localStorage.getItem('db_pick') || 'named') : S.tunnel.mode;
-  const statusBox = S.tunnel.mode === 'none' ? '' : t.status === 'on'
+  const statusBox = S.tunnel.mode === 'none' || addr.connecting ? '' : t.status === 'on'
     ? `<div class="wait ok">✓ This computer is online</div>${mcpUrl()}`
-    : t.status === 'error' ? `<div class="note">${esc(t.error || 'Something went wrong')}. DeskBridge keeps retrying.</div>`
+    : t.status === 'error' ? `<div class="note">${esc((t.error || 'Something went wrong').replace(/\.$/, ''))}.${t.retrying ? ' DeskBridge keeps retrying.' : ''}</div>`
     : `<div class="wait"><span class="spin" style="width:16px;height:16px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite"></span>Connecting…</div>`;
   const loginText = t.loggedIn ? (addr.zone ? `Logged in. Your domain: <b>${esc(addr.zone)}</b>` : 'Logged in.')
     : t.loginUrl ? `Browser didn't open? <a href="${esc(t.loginUrl)}" target="_blank" rel="noopener noreferrer">Open the Cloudflare login page</a>. Pick your domain, then come back here.`
@@ -365,7 +365,7 @@ function stepOnline() {
     <div class="in">${t.loggedIn ? `<label class="field" for="host">Address for this computer</label>
     <div class="row"><input type="text" id="host" value="${esc(hostValue())}" placeholder="${addr.loading ? 'Finding a free name…' : `bridge.${esc(addr.zone || 'yourdomain.com')}`}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hostMsg">
       <button class="btn" id="hostSuggest">Suggest another</button>
-      <button class="btn primary" id="cfConnect" ${addr.connecting ? 'disabled' : ''}>${addr.connecting ? '<span class="spin"></span>Connecting…' : S.tunnel.mode === 'named' ? 'Reconnect' : 'Connect'}</button></div>
+      <button class="btn primary" id="cfConnect" ${addr.connecting ? 'disabled' : ''}>${addr.connecting ? '<span class="spin"></span>Connecting…' : up ? 'Reconnect' : 'Connect'}</button></div>
     <div class="small muted" id="hostMsg" role="status" style="margin-top:6px"></div>` : ''}${up ? '' : statusBox}</div></li>
       <li class="${up ? 'done' : ''}"><span class="ic">${up ? '✓' : '4'}</span><div class="t">Address to use<span>${up ? 'This computer is online. Give this address to your AI app.' : 'Shows up here once the address is connected.'}</span></div>
     <div class="in">${up ? mcpUrl() : ''}</div></li>

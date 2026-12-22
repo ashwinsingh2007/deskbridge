@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stands in for cloudflared in tests. State (tunnels, DNS, calls) is a JSON file next to the
 // credentials, in FAKE_CF_DIR. Behaves like the real one: `route dns` refuses an existing record.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -39,6 +39,9 @@ if (cmd === 'list') {
   if (process.env.FAKE_CF_LOGIN_FAILS) process.exit(1);
   setTimeout(() => writeFileSync(join(dir, 'cert.pem'), readFileSync(join(dir, 'cert.next'))), 300);
 } else if (args.includes('run')) {
+  const t = state.tunnels.find((x) => x.name === args.at(-1));
+  if (process.env.FAKE_CF_RUN_FAILS) fail(`2026-12-22T10:00:00Z INF Starting tunnel\n2026-12-22T10:00:01Z ERR ${process.env.FAKE_CF_RUN_FAILS}\n2026-12-22T10:00:02Z INF Tunnel server stopped`);
+  if (!t || !existsSync(join(dir, `${t.id}.json`))) fail('tunnel credentials file not found');
   console.error('Registered tunnel connection connIndex=0');
   setInterval(() => {}, 1000);
 }
