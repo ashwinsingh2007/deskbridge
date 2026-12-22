@@ -6,10 +6,21 @@ import { SearchIndex } from './search.js';
 import { AuditLog } from './audit.js';
 import { AuthStore, BridgeAuthProvider } from './auth.js';
 import { JobRunner } from './jobs.js';
+import { AcpManager, DEFAULT_ACP_COMMANDS, type AcpAgentSpec } from './acp.js';
 import { buildAgents, type AgentInfo } from './agents/index.js';
 import { buildMcpApp } from './server.js';
 import { TunnelManager } from './tunnel.js';
 import type { ToolDeps } from './tools.js';
+
+const LABELS: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex CLI', gemini: 'Gemini CLI' };
+
+/** Enabled local tools that can run live over ACP, with their start commands. */
+export function acpSpecs(cfg: Config): AcpAgentSpec[] {
+  return (Object.keys(cfg.agents) as (keyof Config['agents'])[])
+    .filter((id) => cfg.agents[id].enabled)
+    .map((id) => ({ id, label: LABELS[id] ?? id, command: cfg.agents[id].acp ?? DEFAULT_ACP_COMMANDS[id] }))
+    .filter((s) => s.command?.length);
+}
 
 /**
  * Everything DeskBridge runs, built from the config. Settings changed in the dashboard
@@ -19,6 +30,7 @@ export class Runtime {
   cfg: Config;
   readonly audit: AuditLog;
   readonly jobs: JobRunner;
+  readonly acp: AcpManager;
   readonly provider: BridgeAuthProvider;
   readonly tunnel: TunnelManager;
   deps!: ToolDeps;
@@ -33,6 +45,7 @@ export class Runtime {
     this.cfg = loadConfig(path);
     this.audit = new AuditLog(this.cfg.dataDir);
     this.jobs = new JobRunner(this.cfg.dataDir, this.cfg.send);
+    this.acp = new AcpManager(this.cfg.dataDir, [], { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent });
     this.provider = new BridgeAuthProvider(() => this.cfg, new AuthStore(this.cfg.dataDir));
     this.tunnel = new TunnelManager(this.cfg.dataDir, this.cfg.port);
     this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;
@@ -48,6 +61,8 @@ export class Runtime {
     this.agents = info;
     const sessions = new SessionStore(adapters, policy);
     this.jobs.opts = this.cfg.send;
+    this.acp.specs = acpSpecs(this.cfg);
+    this.acp.opts = { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent, mode: this.cfg.send.liveMode };
     if (this.search) this.search.store = sessions;
     else this.search = new SearchIndex(this.cfg.dataDir, sessions);
     this.deps = {
@@ -57,6 +72,7 @@ export class Runtime {
       search: this.search,
       audit: this.audit,
       jobs: this.jobs,
+      acp: this.acp,
       clientName: (id) => this.provider.clientName(id),
     };
     this.mcp = buildMcpApp(this.publicUrl, this.provider, this.deps);
@@ -99,6 +115,7 @@ export class Runtime {
   }
 
   stop(): void {
+    this.acp.stopAll();
     this.tunnel.stop();
     if (this.indexTimer) clearInterval(this.indexTimer);
   }

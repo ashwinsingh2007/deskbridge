@@ -1,6 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { expandHome } from './config.js';
@@ -9,13 +9,30 @@ import { KNOWN_APPS } from './apps.js';
 import { VERSION, PKG_ROOT } from './version.js';
 import type { Runtime } from './runtime.js';
 
+/** Shown when the browser has no valid dashboard key. Explains how to get in, nothing more. */
+function signInPage(problem = ''): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeskBridge</title>
+<style>body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;background:#f5f6f8;color:#14161a;display:grid;place-items:center;min-height:100vh}
+.c{background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:32px 34px;max-width:480px;margin:20px}h1{font-size:21px;margin:0 0 8px}p{color:#5d6470;margin:0 0 14px}
+code{display:block;background:#f5f6f8;border:1px solid #e4e7ec;border-radius:10px;padding:12px 14px;font:14px ui-monospace,Menlo,monospace;color:#14161a;margin:0 0 14px}
+.l{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:18px}.l i{width:26px;height:26px;border-radius:7px;background:#2547D0;display:inline-block}
+@media (prefers-color-scheme:dark){body{background:#0d0f13;color:#e9ecf1}.c{background:#15181e;border-color:#262b33}p{color:#a0a7b3}code{background:#0d0f13;border-color:#262b33;color:#e9ecf1}}</style></head>
+<body><div class="c"><div class="l"><i></i>DeskBridge</div><h1>Open the dashboard</h1>
+<p>${problem ? problem + ' ' : ''}The dashboard needs its private link, so only you can open it. Run this in a terminal on this computer and it opens here:</p>
+<code>deskbridge dashboard</code>
+<p>Running from the source folder? Use <b>node dist/cli.js dashboard</b>. Once opened, this browser stays signed in, also after restarts.</p></div></body></html>`;
+}
+
 /**
  * The local control panel. Listens on 127.0.0.1 only, is never tunnelled, and needs the
  * secret key from the link DeskBridge prints at start (kept as a same-site cookie).
  */
 export function buildDashboard(rt: Runtime): { app: express.Express; key: string } {
-  const key = randomBytes(24).toString('base64url');
-  writeFileSync(join(rt.cfg.dataDir, 'dashboard.key'), key, { mode: 0o600 });
+  // The key survives restarts, so a signed-in browser stays signed in. Delete the file to rotate it.
+  const keyFile = join(rt.cfg.dataDir, 'dashboard.key');
+  const saved = existsSync(keyFile) ? readFileSync(keyFile, 'utf8').trim() : '';
+  const key = /^[A-Za-z0-9_-]{32,}$/.test(saved) ? saved : randomBytes(24).toString('base64url');
+  if (key !== saved) writeFileSync(keyFile, key, { mode: 0o600 });
   const app = express();
   const port = rt.cfg.dashboardPort;
   const okHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -33,12 +50,12 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
 
   app.get('/', (req, res) => {
     if (typeof req.query.key === 'string') {
-      if (!same(req.query.key)) return void res.status(401).send('Wrong or old link. Run `deskbridge dashboard` for a fresh one.');
+      if (!same(req.query.key)) return void res.status(401).type('html').send(signInPage('This link is old or wrong.'));
       res.setHeader('Set-Cookie', `db_key=${key}; HttpOnly; SameSite=Strict; Path=/`);
       return void res.redirect('/');
     }
     if (!same(cookieKey(req))) {
-      return void res.status(401).send('Open the dashboard with the link DeskBridge printed, or run `deskbridge dashboard`.');
+      return void res.status(401).type('html').send(signInPage());
     }
     res.sendFile(join(PKG_ROOT, 'dashboard', 'index.html'));
   });
@@ -192,14 +209,49 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     rt.audit.on('entry', onEntry);
     rt.jobs.on('job', onJob);
     rt.tunnel.on('state', onTunnel);
+    const onRunEvent = (runId: string, e: unknown) => res.write(`event: run\ndata: ${JSON.stringify({ runId, e })}\n\n`);
+    rt.acp.on('event', onRunEvent);
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.on('close', () => {
       clearInterval(ping);
       rt.audit.off('entry', onEntry);
       rt.jobs.off('job', onJob);
       rt.tunnel.off('state', onTunnel);
+      rt.acp.off('event', onRunEvent);
     });
   });
+
+  // ---------- live ACP runs (used by `deskbridge run` / `watch` and the dashboard) ----------
+  api.get('/runs', wrap(() => rt.acp.list(30)));
+  api.get('/runs/agents', wrap(() => rt.acp.specs));
+  api.post(
+    '/runs',
+    wrap((req) => {
+      const b = req.body ?? {};
+      const cwd = rt.deps.policy.resolve(String(b.cwd ?? ''));
+      if (!statSync(cwd).isDirectory()) throw new Error(`Not a folder: ${cwd}`);
+      return rt.acp.start({ agent: String(b.agent ?? ''), cwd, message: String(b.message ?? ''), sessionId: b.sessionId ? String(b.sessionId) : undefined, clientName: 'Terminal' });
+    }),
+  );
+  api.get(
+    '/runs/:id',
+    wrap((req) => {
+      const id = String(req.params.id);
+      const run = rt.acp.get(id);
+      if (!run) throw new Error(`No run ${id}`);
+      return { run, events: rt.acp.events(id, Number(req.query.after) || 0), approvals: rt.acp.approvals().filter((a) => a.runId === id) };
+    }),
+  );
+  api.post('/runs/:id/cancel', wrap((req) => ({ ok: rt.acp.cancel(String(req.params.id)) })));
+  api.get('/approvals', wrap(() => rt.acp.approvals()));
+  api.post(
+    '/approvals/:id',
+    wrap((req) => {
+      const d = String(req.body?.decision ?? '');
+      if (!['allow', 'allow_always', 'deny'].includes(d)) throw new Error('decision must be allow, allow_always or deny');
+      return rt.acp.answer(String(req.params.id), d as 'allow' | 'allow_always' | 'deny', String(req.body?.by ?? 'Dashboard'));
+    }),
+  );
 
   app.use('/api', api);
   return { app, key };

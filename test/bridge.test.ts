@@ -276,13 +276,16 @@ describe('dashboard', () => {
     writeFileSync(cfgFile, JSON.stringify({ port: port - 1, dashboardPort: port, allowedRoots: [root], dataDir: join(tmp, 'dash-data'), agents: { codex: { enabled: false }, gemini: { enabled: false }, 'claude-code': { sessionsDir: claudeDir } } }));
     const rt = new Runtime(cfgFile);
     const { app, key } = buildDashboard(rt);
+    expect(buildDashboard(rt).key).toBe(key); // same key after a restart
     const srv = await new Promise<Server>((res) => {
       const s = app.listen(port, '127.0.0.1', () => res(s));
     });
     const base = `http://127.0.0.1:${port}`;
     try {
       expect((await fetch(`${base}/api/state`)).status).toBe(401);
-      expect((await fetch(`${base}/?key=wrong`)).status).toBe(401);
+      const wrong = await fetch(`${base}/?key=wrong`);
+      expect(wrong.status).toBe(401);
+      expect(await wrong.text()).toContain('deskbridge dashboard');
       const login = await fetch(`${base}/?key=${key}`, { redirect: 'manual' });
       const cookie = login.headers.get('set-cookie')!.split(';')[0];
       const state = await (await fetch(`${base}/api/state`, { headers: { cookie } })).json();
