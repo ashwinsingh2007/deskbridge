@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskBridge: bridge any AI to the computers on your desk</title>
+<meta name="description" content="DeskBridge is a free, open-source MCP server. Add one URL to Claude, ChatGPT or Cursor and that AI can read your Claude Code, Codex and Gemini CLI sessions and send them tasks, from your phone or anywhere. Self-hosted, MIT licensed, runs on Mac, Windows and Linux.">
+<meta name="theme-color" content="#060814">
+<link rel="canonical" href="https://deskbridge.dataotto.com/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DeskBridge">
+<meta property="og:title" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta property="og:description" content="One URL connects Claude, ChatGPT or Cursor to your machine. Read your Claude Code, Codex and Gemini CLI sessions and send them tasks from anywhere. Free and open source.">
+<meta property="og:url" content="https://deskbridge.dataotto.com/">
+<meta property="og:image" content="https://deskbridge.dataotto.com/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta name="twitter:description" content="One URL connects Claude, ChatGPT or Cursor to your machine. Read your coding-agent sessions and send them tasks from anywhere. Free and open source.">
+<meta name="twitter:image" content="https://deskbridge.dataotto.com/social-preview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","@id":"https://deskbridge.dataotto.com/#app","name":"DeskBridge","url":"https://deskbridge.dataotto.com/","description":"A free, open-source, self-hosted MCP server that connects any MCP-capable AI app (Claude, ChatGPT, Cursor and others) to your computer, so it can read and search your Claude Code, Codex and Gemini CLI sessions and send them tasks.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","softwareRequirements":"Node.js 20 or later","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/ashwinsingh2007/deskbridge","downloadUrl":"https://github.com/ashwinsingh2007/deskbridge","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"creator":{"@type":"Organization","name":"DataOtto","url":"https://dataotto.com/"}},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What is DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"DeskBridge is a free, open-source MCP server that runs on your own computer. You add its URL to an AI app such as Claude, ChatGPT or Cursor, sign in once, and that AI can read your coding-agent sessions and project folders, search them, and send tasks into a session."}},
+{"@type":"Question","name":"Which AI apps can connect to DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"Any app that supports remote MCP servers with OAuth sign-in, including Claude (web, desktop and phone), ChatGPT and Cursor. You choose which apps are allowed in the dashboard."}},
+{"@type":"Question","name":"Which coding agents does DeskBridge read?","acceptedAnswer":{"@type":"Answer","text":"Claude Code (stable), and Codex and Gemini CLI (beta). It lists their sessions, shows the recent messages of a session, searches across all of them, and can send a message into a session and return the reply. A Claude Code session started with deskbridge claude receives the message live in its terminal."}},
+{"@type":"Question","name":"Does my code go through a third-party server?","acceptedAnswer":{"@type":"Answer","text":"No. DeskBridge runs on your machine and is reached through your own Cloudflare Tunnel. Only the AI app you connected receives the results of the tools it calls."}},
+{"@type":"Question","name":"Do I need my own domain?","acceptedAnswer":{"@type":"Answer","text":"No. A Cloudflare Tunnel on your own domain gives a fixed URL, which is best for a connector that stays added. Without a domain you can use a quick tunnel to try it."}},
+{"@type":"Question","name":"Is DeskBridge free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is open source under the MIT license and runs on Mac, Windows and Linux with Node.js 20 or later."}},
+{"@type":"Question","name":"How is DeskBridge different from Desktop Commander?","acceptedAnswer":{"@type":"Answer","text":"Desktop Commander gives Claude Desktop the terminal and files of the same computer it runs on. DeskBridge is for reaching your computer from somewhere else, such as the Claude phone app, and it reads and drives your coding-agent sessions."}}
+]}
+]}
+</script>
+<style>
+  :root {
+    --bg: #060814; --bg2: #0a0e20; --panel: rgba(255,255,255,0.035); --panel2: rgba(255,255,255,0.06);
+    --line: rgba(255,255,255,0.09); --line2: rgba(255,255,255,0.16);
+    --text: #eef1fb; --muted: #a4acc7; --faint: #6f7794;
+    --blue: #4f7bff; --blue-deep: #2547d0; --cyan: #5fe3ff; --live: #3ef0a1; --warn: #ffc46b;
+    --heading: "Schibsted Grotesk", system-ui, sans-serif;
+    --sans: Inter, system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --ease: cubic-bezier(.2,.7,.2,1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16.5px/1.7 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: var(--heading); font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  code, pre, .mono { font-family: var(--mono); }
+  code { font-size: .88em; color: #c9d5ff; background: rgba(79,123,255,.12); padding: 2px 6px; border-radius: 6px; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .wrap { max-width: 76rem; margin: 0 auto; padding: 0 22px; }
+  @media (min-width: 768px) { .wrap { padding: 0 44px; } }
+  .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 500 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.16em; color: var(--cyan); }
+  .eyebrow::before { content: ""; width: 18px; height: 1px; background: currentColor; opacity: .7; }
+  .grad { background: linear-gradient(100deg, #7ea0ff 0%, var(--cyan) 45%, var(--live) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 6px; }
+
+  /* header */
+  header.top { position: fixed; inset: 0 0 auto; z-index: 50; transition: background .3s, border-color .3s; border-bottom: 1px solid transparent; }
+  header.top.scrolled { background: rgba(6,8,20,.72); backdrop-filter: saturate(1.5) blur(14px); -webkit-backdrop-filter: saturate(1.5) blur(14px); border-color: var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 18px var(--heading); text-decoration: none; letter-spacing: -0.01em; }
+  .brand img { width: 28px; height: 28px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.15), 0 6px 20px -6px rgba(79,123,255,.8); }
+  nav.links { display: none; gap: 26px; margin-left: auto; font-size: 14.5px; }
+  nav.links a { text-decoration: none; color: var(--muted); transition: color .2s; }
+  nav.links a:hover { color: var(--text); }
+  @media (min-width: 900px) { nav.links { display: flex; } }
+  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 22px; font: 500 15px var(--sans); text-decoration: none; transition: transform .25s var(--ease), background .25s, border-color .25s, box-shadow .25s; will-change: transform; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-glow { color: #fff; background: linear-gradient(135deg, var(--blue) 0%, var(--blue-deep) 100%); box-shadow: 0 10px 30px -10px rgba(79,123,255,.9), inset 0 1px 0 rgba(255,255,255,.25); }
+  .btn-glow:hover { box-shadow: 0 16px 40px -10px rgba(79,123,255,1), inset 0 1px 0 rgba(255,255,255,.3); }
+  .btn-line { border: 1px solid var(--line2); color: var(--text); background: rgba(255,255,255,.03); }
+  .btn-line:hover { border-color: rgba(255,255,255,.4); }
+  header.top .btn { margin-left: auto; padding: 8px 16px; font-size: 14px; }
+  @media (min-width: 900px) { header.top .btn { margin-left: 0; } }
+
+  /* hero */
+  .hero { position: relative; padding: 150px 0 90px; overflow: hidden; isolation: isolate; }
+  .hero::before { content: ""; position: absolute; inset: 0; z-index: -2; background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%); animation: gridmove 24s linear infinite; }
+  @keyframes gridmove { to { background-position: 56px 56px, 56px 56px; } }
+  .orb { position: absolute; z-index: -1; border-radius: 50%; filter: blur(70px); opacity: .55; pointer-events: none; }
+  .orb.a { width: 520px; height: 520px; left: -140px; top: -120px; background: radial-gradient(circle, #2547d0, transparent 70%); animation: drift 18s ease-in-out infinite alternate; }
+  .orb.b { width: 460px; height: 460px; right: -120px; top: 120px; background: radial-gradient(circle, #0fa6c9, transparent 70%); opacity: .35; animation: drift 22s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform: translate3d(80px, 60px, 0) scale(1.1); } }
+  .hero .intro { text-align: center; max-width: 54rem; margin: 0 auto; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--line2); background: rgba(255,255,255,.04); border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 13.5px; color: var(--muted); text-decoration: none; }
+  .pill b { font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #06120c; background: var(--live); padding: 5px 8px; border-radius: 999px; }
+  .hero h1 { margin-top: 26px; font-size: clamp(2.6rem, 7vw, 5.6rem); line-height: 1; letter-spacing: -0.045em; font-weight: 700; }
+  .hero .lead { margin: 26px auto 0; max-width: 40rem; font-size: clamp(17px, 2vw, 19.5px); line-height: 1.65; color: var(--muted); }
+  .cta { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center; }
+  .facts { margin: 26px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--faint); padding: 0; list-style: none; }
+  .facts li::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); margin-right: 9px; vertical-align: 2px; }
+
+  /* hero scene */
+  .scene { margin: 72px auto 0; max-width: 68rem; display: grid; gap: 0; align-items: center; justify-items: center; }
+  @media (min-width: 960px) { .scene { grid-template-columns: 250px 1fr 210px 1fr 380px; } }
+  .phone { width: 250px; height: 440px; border-radius: 38px; padding: 10px; background: linear-gradient(160deg, #1d2238, #0c0f1e); box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 40px 80px -30px rgba(0,0,0,.9), 0 0 60px -20px rgba(79,123,255,.5); position: relative; }
+  .phone .screen { height: 100%; border-radius: 30px; background: #f6f5f1; color: #1d1d1b; overflow: hidden; display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.45; }
+  .phone .notch { position: absolute; top: 18px; left: 50%; width: 74px; height: 20px; margin-left: -37px; border-radius: 999px; background: #0c0f1e; z-index: 2; }
+  .phone .bar { padding: 40px 16px 10px; font: 600 13px var(--sans); border-bottom: 1px solid #e8e6df; display: flex; justify-content: space-between; color: #3a3a36; }
+  .phone .bar span { font-weight: 500; color: #8a8981; font-size: 11.5px; }
+  .chat { flex: 1; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; justify-content: flex-end; }
+  .bub { max-width: 88%; padding: 9px 12px; border-radius: 16px; }
+  .bub.me { align-self: flex-end; background: #e9e6dc; border-bottom-right-radius: 5px; min-height: 2.9em; }
+  .bub.me .caret { display: inline-block; width: 1px; height: 1em; background: #1d1d1b; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; font: 500 10.5px var(--mono); color: #5d5c55; border: 1px solid #e0ddd3; background: #fff; padding: 5px 9px; border-radius: 8px; }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: #c9c7bf; }
+  .chip.on i { background: #2547d0; animation: pulse 1s ease-in-out infinite; }
+  .chip.done i { background: #14995a; animation: none; }
+  .bub.ai { align-self: flex-start; background: #fff; border: 1px solid #ebe9e2; border-bottom-left-radius: 5px; }
+  .phone .input { margin: 0 10px 12px; border: 1px solid #e0ddd3; background: #fff; border-radius: 14px; padding: 9px 12px; color: #a3a29a; font-size: 11.5px; }
+  .fade { opacity: 0; transform: translateY(8px); transition: opacity .45s var(--ease), transform .45s var(--ease); }
+  .fade.show { opacity: 1; transform: none; }
+
+  .wire { position: relative; width: 2px; height: 70px; }
+  .wire .track { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px); background-size: 2px 12px; animation: flowy 1s linear infinite; }
+  @keyframes flowy { to { background-position: 0 12px; } }
+  .wire .lbl { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); white-space: nowrap; font: 500 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .packet { position: absolute; left: 50%; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 4px rgba(95,227,255,.18), 0 0 22px 4px rgba(95,227,255,.7); opacity: 0; }
+  .packet.back { background: var(--live); box-shadow: 0 0 0 4px rgba(62,240,161,.18), 0 0 22px 4px rgba(62,240,161,.7); }
+  .wire.go .packet.fwd { animation: goy .7s var(--ease) forwards; }
+  .wire.ret .packet.back { animation: goy .7s var(--ease) reverse forwards; }
+  @keyframes goy { 0% { top: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  @media (min-width: 960px) {
+    .wire { width: 100%; height: 2px; }
+    .wire .track { background: repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px); background-size: 12px 2px; animation: flowx 1s linear infinite; }
+    @keyframes flowx { to { background-position: 12px 0; } }
+    .wire .lbl { left: 50%; top: -26px; transform: translateX(-50%); }
+    .packet { top: 50%; left: 0; }
+    .wire.go .packet.fwd { animation: gox .7s var(--ease) forwards; }
+    .wire.ret .packet.back { animation: gox .7s var(--ease) reverse forwards; }
+    @keyframes gox { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+  }
+
+  .hub { position: relative; width: 210px; border-radius: 24px; padding: 20px 16px 16px; background: linear-gradient(160deg, rgba(79,123,255,.22), rgba(37,71,208,.08)); border: 1px solid rgba(126,160,255,.35); box-shadow: 0 30px 70px -30px rgba(37,71,208,.9), inset 0 1px 0 rgba(255,255,255,.15); text-align: center; }
+  .hub .ring { position: absolute; inset: -1px; border-radius: 24px; border: 1px solid rgba(95,227,255,.6); opacity: 0; pointer-events: none; }
+  .hub.active .ring { animation: ring 1.2s var(--ease); }
+  @keyframes ring { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.18); } }
+  .hub .logo { width: 44px; height: 44px; border-radius: 12px; margin: 0 auto; display: block; box-shadow: 0 0 30px -4px rgba(79,123,255,.9); }
+  .hub h3 { margin-top: 10px; font-size: 18px; }
+  .hub small { display: block; color: var(--faint); font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+  .hub ul { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font: 12px/1.3 var(--mono); text-align: left; }
+  .hub li { padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,.05); color: var(--muted); transition: background .3s, color .3s, box-shadow .3s; }
+  .hub li.hot { background: rgba(95,227,255,.16); color: #fff; box-shadow: inset 0 0 0 1px rgba(95,227,255,.5); }
+
+  .term { width: 100%; max-width: 380px; border-radius: 16px; overflow: hidden; background: #0b0e1a; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 40px 80px -30px rgba(0,0,0,.95), 0 0 60px -25px rgba(62,240,161,.35); font: 12px/1.65 var(--mono); }
+  .term .tb { display: flex; align-items: center; gap: 7px; padding: 10px 12px; background: #141829; border-bottom: 1px solid rgba(255,255,255,.07); color: var(--faint); font-size: 11px; }
+  .term .tb i { width: 10px; height: 10px; border-radius: 50%; background: #2c3149; display: inline-block; }
+  .term .tb span { margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .term .tb .live { margin-left: auto; color: var(--live); display: inline-flex; align-items: center; gap: 6px; }
+  .term .tb .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .term .tbody { padding: 14px 14px 16px; min-height: 300px; color: #c3c9de; }
+  .term .dim { color: #5b6280; }
+  .term .you { color: #fff; }
+  .term .tag { font-size: 10px; color: #06120c; background: var(--live); padding: 1px 6px; border-radius: 5px; margin-left: 6px; letter-spacing: .04em; }
+  .term .ok { color: var(--live); }
+  .term .act { color: var(--cyan); }
+  .term p { margin: 0 0 6px; }
+
+  /* works with */
+  .with { padding: 34px 0 10px; }
+  .with p { text-align: center; font: 500 11.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); margin: 0; }
+  .marquee { margin-top: 18px; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  .marquee .row { display: flex; gap: 14px; width: max-content; animation: slide 36s linear infinite; }
+  .marquee span { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 9px 18px; font: 500 14.5px var(--heading); color: #d7dcef; }
+  @keyframes slide { to { transform: translateX(-50%); } }
+
+  /* sections */
+  section.block { position: relative; padding: 120px 0; }
+  .head { max-width: 46rem; }
+  .head.center { margin: 0 auto; text-align: center; }
+  .head h2 { margin-top: 18px; font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.05; letter-spacing: -0.035em; }
+  .head p { margin-top: 18px; font-size: 17.5px; color: var(--muted); }
+  .sep { height: 1px; background: linear-gradient(90deg, transparent, var(--line2), transparent); }
+
+  .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 26px; overflow: hidden; transition: border-color .3s, transform .4s var(--ease); }
+  .card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(420px circle at var(--x, 50%) var(--y, -20%), rgba(95,227,255,.10), transparent 45%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .card:hover { border-color: var(--line2); }
+  .card:hover::before { opacity: 1; }
+  .card h3 { font-size: 19px; }
+  .card p { margin: 10px 0 0; color: var(--muted); font-size: 15.5px; }
+
+  /* problem */
+  .split { margin-top: 56px; display: grid; gap: 18px; align-items: stretch; }
+  @media (min-width: 900px) { .split { grid-template-columns: 1fr 80px 1fr; } }
+  .split .mid { display: flex; align-items: center; justify-content: center; }
+  .split .mid svg { width: 60px; height: 60px; }
+  @media (max-width: 899px) { .split .mid svg { transform: rotate(90deg); } }
+  .split .mid path { stroke-dasharray: 6 6; animation: dash 1.2s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -12; } }
+  .card .k { font: 500 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+  .card .big { font: 600 22px/1.3 var(--heading); margin-top: 12px; letter-spacing: -.01em; }
+  .card.hl { background: linear-gradient(160deg, rgba(79,123,255,.16), rgba(62,240,161,.05)); border-color: rgba(126,160,255,.35); }
+
+  /* asks */
+  .asks { margin-top: 56px; display: grid; gap: 16px; }
+  @media (min-width: 760px) { .asks { grid-template-columns: 1fr 1fr; } }
+  .ask q { display: block; font: 500 19px/1.45 var(--heading); quotes: "\201C" "\201D"; color: #fff; }
+  .ask .tool { display: inline-block; margin-top: 14px; font: 500 12px var(--mono); color: var(--cyan); }
+
+  /* steps */
+  .steps { position: relative; margin-top: 64px; display: grid; gap: 34px; }
+  @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, 1fr); gap: 28px; } }
+  .steps .line { display: none; }
+  @media (min-width: 900px) {
+    .steps .line { display: block; position: absolute; left: 28px; right: 28px; top: 27px; height: 2px; background: linear-gradient(90deg, var(--blue), var(--cyan), var(--live)); transform-origin: left; transform: scaleX(0); transition: transform 1.6s var(--ease) .2s; }
+    .steps.in .line { transform: scaleX(1); }
+  }
+  .step { position: relative; }
+  .step .n { position: relative; z-index: 1; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font: 600 16px var(--mono); color: #fff; background: #10152b; border: 1px solid rgba(126,160,255,.4); box-shadow: 0 0 30px -8px rgba(79,123,255,.8); }
+  .step h3 { margin-top: 22px; font-size: 22px; }
+  .step p { margin: 10px 0 0; color: var(--muted); font-size: 15.5px; }
+  .arch { margin-top: 64px; border-radius: 22px; padding: 10px; background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); border: 1px solid var(--line); }
+  .arch img { display: block; width: 100%; height: auto; border-radius: 16px; }
+
+  /* live */
+  .live { margin-top: 56px; display: grid; gap: 18px; }
+  @media (min-width: 960px) { .live { grid-template-columns: 1fr 1fr; } }
+  .badge { display: inline-block; font: 600 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: #2b1d00; background: var(--warn); border-radius: 999px; padding: 5px 9px; margin-left: 10px; vertical-align: 4px; }
+  .badge.ok { background: var(--live); color: #06120c; }
+  pre.code { margin: 18px 0 0; background: #070a16; border: 1px solid var(--line); color: #dfe4f5; border-radius: 14px; padding: 18px 20px; overflow-x: auto; font-size: 13px; line-height: 1.8; }
+  pre.code .c { color: #636b8a; }
+  pre.code .p { color: var(--live); user-select: none; }
+  .note { margin-top: 22px; color: var(--muted); font-size: 15px; max-width: 52rem; }
+
+  /* tools */
+  .tools { margin-top: 56px; display: grid; gap: 14px; }
+  @media (min-width: 760px) { .tools { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1100px) { .tools { grid-template-columns: 1fr 1fr 1fr; } }
+  .tools .card { padding: 22px; }
+  .tools .names { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tools .names code { font-size: 12.5px; }
+
+  /* screenshots */
+  .tabs { margin-top: 48px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabs button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 9px 16px; font: 500 14px var(--sans); position: relative; overflow: hidden; transition: color .2s, border-color .2s, background .2s; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { color: #fff; border-color: rgba(126,160,255,.55); background: rgba(79,123,255,.16); }
+  .tabs button .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--cyan); }
+  .tabs button[aria-selected="true"] .bar.run { animation: fill 6s linear forwards; }
+  @keyframes fill { to { width: 100%; } }
+  .browser { margin-top: 18px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line2); background: #fff; box-shadow: 0 50px 100px -40px rgba(0,0,0,.9), 0 0 80px -40px rgba(79,123,255,.6); }
+  .browser .tb { display: flex; align-items: center; gap: 8px; padding: 11px 14px; background: #eef0f5; border-bottom: 1px solid #dfe2ea; font: 12.5px var(--mono); color: #7b8197; }
+  .browser .tb i { width: 10px; height: 10px; border-radius: 50%; background: #d3d6df; display: inline-block; }
+  .browser .tb span { margin-left: 10px; background: #fff; border-radius: 6px; padding: 3px 12px; }
+  .stage { position: relative; aspect-ratio: 1600 / 1250; }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transform: scale(1.015); transition: opacity .6s var(--ease), transform .9s var(--ease); }
+  .stage img.on { opacity: 1; transform: none; }
+  .cap { margin-top: 14px; color: var(--muted); font-size: 15px; min-height: 1.7em; }
+
+  /* security */
+  .sec { margin-top: 56px; display: grid; gap: 14px; }
+  @media (min-width: 760px) { .sec { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1040px) { .sec { grid-template-columns: 1fr 1fr 1fr; } }
+  .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(79,123,255,.14); border: 1px solid rgba(126,160,255,.3); margin-bottom: 16px; }
+  .ico svg { width: 20px; height: 20px; stroke: #a9bdff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* compare */
+  .scroll { margin-top: 56px; overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 720px; }
+  table.cmp th, table.cmp td { text-align: left; padding: 15px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.cmp tr:last-child th, table.cmp tr:last-child td { border-bottom: 0; }
+  table.cmp thead th { font: 600 14px var(--heading); background: rgba(255,255,255,.03); color: var(--muted); }
+  table.cmp thead th.us { color: #fff; }
+  table.cmp td.us { color: #fff; background: rgba(79,123,255,.1); font-weight: 500; }
+  table.cmp td { color: var(--muted); }
+  table.cmp tbody th { font-weight: 500; color: #dfe4f5; min-width: 13rem; }
+
+  /* install */
+  .quick { margin-top: 56px; display: grid; gap: 28px; }
+  @media (min-width: 960px) { .quick { grid-template-columns: 1.1fr .9fr; align-items: start; } }
+  .quick pre.code { margin: 0; font-size: 13.5px; }
+  .quick .codewrap { position: relative; }
+  .quick .codewrap button { position: absolute; top: 12px; right: 12px; }
+  .copy { cursor: pointer; border: 1px solid var(--line2); background: rgba(255,255,255,.06); color: var(--text); border-radius: 8px; padding: 6px 12px; font: 500 12.5px var(--sans); }
+  .copy:hover { border-color: rgba(255,255,255,.4); }
+  .quick ol { margin: 0; padding: 0; list-style: none; counter-reset: q; display: grid; gap: 14px; }
+  .quick li { counter-increment: q; position: relative; padding: 16px 18px 16px 58px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--muted); font-size: 15.5px; }
+  .quick li::before { content: counter(q); position: absolute; left: 16px; top: 15px; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font: 600 13px var(--mono); color: #fff; background: rgba(79,123,255,.25); border: 1px solid rgba(126,160,255,.4); }
+  .quick li b { color: #fff; font-weight: 600; }
+
+  /* faq */
+  .faq { margin-top: 48px; border-top: 1px solid var(--line); max-width: 56rem; }
+  details { border-bottom: 1px solid var(--line); padding: 22px 0; }
+  summary { cursor: pointer; list-style: none; font: 600 18.5px var(--heading); display: flex; justify-content: space-between; gap: 20px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--cyan); font-weight: 400; font-size: 26px; line-height: 1; transition: transform .3s var(--ease); }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 12px 0 0; color: var(--muted); max-width: 50rem; }
+
+  /* final */
+  .final { position: relative; padding: 130px 0; text-align: center; overflow: hidden; isolation: isolate; }
+  .final::before { content: ""; position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px 0 0 -450px; z-index: -1; background: radial-gradient(circle, rgba(37,71,208,.45), transparent 60%); animation: breathe 7s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.12); opacity: .7; } }
+  .final h2 { font-size: clamp(2.2rem, 5.4vw, 4.2rem); line-height: 1.02; letter-spacing: -0.04em; max-width: 16ch; margin: 0 auto; }
+  .final p { color: var(--muted); margin: 20px auto 0; max-width: 34rem; }
+  .cmd { display: inline-flex; align-items: center; gap: 14px; border: 1px solid var(--line2); background: rgba(255,255,255,.04); border-radius: 14px; padding: 9px 9px 9px 18px; font: 500 13.5px var(--mono); max-width: 100%; }
+  .cmd > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmd .p { color: var(--live); }
+
+  footer { border-top: 1px solid var(--line); padding: 34px 0 46px; font-size: 14.5px; color: var(--faint); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+  footer a { text-decoration: none; color: var(--muted); }
+  footer a:hover { color: var(--text); }
+  footer .by { margin-right: auto; }
+
+  /* reveal */
+  [data-r] { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: var(--d, 0ms); }
+  [data-r].in { opacity: 1; transform: none; }
+  .no-js [data-r] { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    [data-r] { opacity: 1; transform: none; }
+    .fade { opacity: 1; transform: none; }
+    .steps .line { transform: none !important; }
+  }
+</style>
+</head>
+<body class="no-js">
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">DeskBridge</a>
+    <nav class="links" aria-label="Sections">
+      <a href="#problem">Why</a>
+      <a href="#how">How it works</a>
+      <a href="#live">Live sessions</a>
+      <a href="#screens">Screenshots</a>
+      <a href="#security">Security</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="btn btn-line" href="https://github.com/ashwinsingh2007/deskbridge">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="orb a" aria-hidden="true"></div>
+  <div class="orb b" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="intro">
+      <a class="pill" href="#live" data-r><b>New</b> Messages from your phone, live in your terminal</a>
+      <h1 data-r style="--d:80ms">Bridge any AI to the computers <span class="grad">on your desk.</span></h1>
+      <p class="lead" data-r style="--d:160ms">DeskBridge is a free, open-source MCP server. Add one URL to Claude, ChatGPT or Cursor and that AI can search your Claude Code, Codex and Gemini CLI sessions, read what was decided, and send a session its next task. From your phone, a train, or another laptop.</p>
+      <div class="cta" data-r style="--d:240ms">
+        <a class="btn btn-glow" href="#install">Install and connect</a>
+        <a class="btn btn-line" href="https://github.com/ashwinsingh2007/deskbridge">View on GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+      <ul class="facts" data-r style="--d:320ms">
+        <li>MIT licensed</li>
+        <li>Mac, Windows, Linux</li>
+        <li>Self-hosted</li>
+        <li>Your own tunnel</li>
+      </ul>
+    </div>
+
+    <div class="scene" id="scene" data-r style="--d:200ms" role="img" aria-label="Animation: a message typed in the Claude phone app travels through DeskBridge to a Claude Code session in a terminal, which does the work and sends the reply back to the phone">
+      <div class="phone" aria-hidden="true">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="bar">Claude <span>DeskBridge on</span></div>
+          <div class="chat">
+            <div class="bub me"><span id="typed"></span><span class="caret"></span></div>
+            <div class="chip fade" id="chip"><i></i><span id="chiptxt">send_to_session</span></div>
+            <div class="bub ai fade" id="reply">Done. The billing session added a test for the dead-letter table, and all 42 tests pass.</div>
+          </div>
+          <div class="input">Reply to Claude…</div>
+        </div>
+      </div>
+
+      <div class="wire" id="w1" aria-hidden="true"><div class="track"></div><span class="lbl">HTTPS · OAuth</span><i class="packet fwd"></i><i class="packet back"></i></div>
+
+      <div class="hub" id="hub" aria-hidden="true">
+        <span class="ring"></span>
+        <img class="logo" src="icon.svg" alt="">
+        <h3>DeskBridge</h3>
+        <small>on your computer</small>
+        <ul>
+          <li data-t="search_sessions">search_sessions</li>
+          <li data-t="get_session_context">get_session_context</li>
+          <li data-t="send_to_session">send_to_session</li>
+        </ul>
+      </div>
+
+      <div class="wire" id="w2" aria-hidden="true"><div class="track"></div><span class="lbl">your tunnel</span><i class="packet fwd"></i><i class="packet back"></i></div>
+
+      <div class="term" aria-hidden="true">
+        <div class="tb"><i></i><i></i><i></i><span>~/Projects/billing · deskbridge claude</span><b class="live">live</b></div>
+        <div class="tbody">
+          <p class="dim">› retry failed webhooks with backoff</p>
+          <p class="dim">● Updated src/webhooks/retry.ts</p>
+          <p class="dim">● Moved failures to the dead-letter table</p>
+          <p class="fade you" id="t1">› add a test for the dead-letter table <span class="tag">from phone</span></p>
+          <p class="fade act" id="t2">● Writing tests/dead-letter.test.ts</p>
+          <p class="fade act" id="t3">● Running npm test</p>
+          <p class="fade ok" id="t4">✓ 42 passed · reply sent to Claude</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="with">
+  <p>Works with</p>
+  <div class="marquee" aria-label="Claude, ChatGPT, Cursor, VS Code, Claude Code, Codex CLI, Gemini CLI">
+    <div class="row" aria-hidden="true">
+      <span>Claude</span><span>ChatGPT</span><span>Cursor</span><span>VS Code</span><span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>Any MCP client</span>
+      <span>Claude</span><span>ChatGPT</span><span>Cursor</span><span>VS Code</span><span>Claude Code</span><span>Codex CLI</span><span>Gemini CLI</span><span>Any MCP client</span>
+    </div>
+  </div>
+</div>
+
+<section class="block" id="problem">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">The problem</p>
+      <h2>You plan on your phone. The session that knows the code is on your laptop.</h2>
+      <p>Planning often happens away from the desk, in the Claude app or by voice. Every switch means explaining the same context again, and there is no way to tell the session at your desk "do this next" from your phone. DeskBridge closes that gap without sending your code to a third-party service.</p>
+    </div>
+    <div class="split">
+      <div class="card" data-r>
+        <p class="k">Away from the desk</p>
+        <p class="big">Claude on your phone has no idea what your Claude Code session decided an hour ago.</p>
+        <p>So you retype the context, or you wait until you're back.</p>
+      </div>
+      <div class="mid" aria-hidden="true" data-r style="--d:120ms">
+        <svg viewBox="0 0 60 60"><path d="M6 30h48" stroke="#5fe3ff" stroke-width="2" fill="none"/><path d="M44 22l10 8-10 8" stroke="#5fe3ff" stroke-width="2" fill="none" style="stroke-dasharray:none;animation:none"/></svg>
+      </div>
+      <div class="card hl" data-r style="--d:200ms">
+        <p class="k">With DeskBridge</p>
+        <p class="big">Ask which session worked on it, read what was said, and send it the next task.</p>
+        <p>The reply comes back to the same chat. If the session is open in a terminal, you see it happen there.</p>
+      </div>
+    </div>
+    <div class="asks">
+      <div class="card ask" data-r><q>Which of my sessions worked on the Razorpay webhook retries?</q><span class="tool">search_sessions</span></div>
+      <div class="card ask" data-r style="--d:80ms"><q>What did I decide in that session? Summarise the last few messages.</q><span class="tool">get_session_context</span></div>
+      <div class="card ask" data-r style="--d:160ms"><q>Send this to that session: add a test for the dead-letter table.</q><span class="tool">send_to_session</span></div>
+      <div class="card ask" data-r style="--d:240ms"><q>What changed in the billing-service repo today?</q><span class="tool">git_log</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">How it works</p>
+      <h2>One URL. Your tunnel. Your machine.</h2>
+      <p>DeskBridge is a small Node.js server that speaks the Model Context Protocol (MCP). Your AI app calls it over HTTPS through a Cloudflare Tunnel you own. Your computer connects out to Cloudflare, so no router port is opened.</p>
+    </div>
+    <div class="steps" data-r>
+      <span class="line" aria-hidden="true"></span>
+      <div class="step"><span class="n">01</span><h3>Start it</h3><p>Run <code>deskbridge</code>. A setup guide opens on localhost: set a password and share the folders the AI may see.</p></div>
+      <div class="step"><span class="n">02</span><h3>Put it online</h3><p>Your own address on a Cloudflare domain, or a free quick address to try it. The guide does each with one button.</p></div>
+      <div class="step"><span class="n">03</span><h3>Connect your AI</h3><p>Paste the URL into Claude, ChatGPT or Cursor as a custom connector and sign in once. Then just ask.</p></div>
+    </div>
+    <figure class="arch" data-r style="margin-left:0;margin-right:0">
+      <img src="images/how-it-works.svg" width="960" height="420" loading="lazy" alt="How DeskBridge works: AI apps connect over HTTPS through a Cloudflare Tunnel to DeskBridge on your computer, which reads your folders and local AI sessions and can send them tasks">
+    </figure>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="live">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">Live sessions</p>
+      <h2>Send from your phone. <span class="grad">Watch it happen</span> in your terminal.</h2>
+      <p>DeskBridge reads the session files each tool already keeps, so every session is listed and searchable with no special setup. Two features make sending work feel live.</p>
+    </div>
+    <div class="live">
+      <div class="card" data-r>
+        <h3>deskbridge claude<span class="badge ok">macOS tested</span></h3>
+        <p>Start Claude Code through DeskBridge, with any flags you normally use. You get the normal Claude Code screen. A message from your phone appears in that terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. Your global Claude Code settings are not changed. Linux and Windows are not tested yet.</p>
+<pre class="code"><span class="p">$</span> deskbridge claude
+<span class="c"># any flags you normally use still work</span>
+<span class="p">$</span> deskbridge claude --chrome</pre>
+      </div>
+      <div class="card" data-r style="--d:120ms">
+        <h3>Live runs and approvals<span class="badge">Beta</span></h3>
+        <p>For a new task where you want to approve each risky step, DeskBridge drives the agent over the Agent Client Protocol. Every message and tool call streams live. When the agent wants to edit a file or run a command, it stops and asks. Answer from the phone or a terminal; the first answer wins.</p>
+<pre class="code"><span class="p">$</span> deskbridge run claude-code "add a changelog entry"
+<span class="p">$</span> deskbridge watch       <span class="c"># answer with y / a / n</span>
+<span class="p">$</span> deskbridge approvals   <span class="c"># what is waiting</span></pre>
+      </div>
+    </div>
+    <p class="note" data-r>Sessions not started with <code>deskbridge claude</code> still take tasks: DeskBridge runs the tool headless (<code>claude -p</code>, <code>codex exec</code>, <code>gemini -p</code>) in the session's folder, and a session used in the last two minutes is forked so an open conversation is never written into. Claude Code support is stable; Codex and Gemini CLI are in beta.</p>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="tools">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">Tools</p>
+      <h2>What the AI can call.</h2>
+      <p>Every tool works only inside the folders you share, and every call goes into a local audit log. DeskBridge tells each AI app how to use the tools when it connects, so you just ask in plain words.</p>
+    </div>
+    <div class="tools">
+      <div class="card" data-r><div class="names"><code>list_sessions</code><code>list_agents</code></div><p>Recent sessions across Claude Code, Codex and Gemini CLI, with the ones open in a terminal marked live.</p></div>
+      <div class="card" data-r style="--d:60ms"><div class="names"><code>search_sessions</code></div><p>Which session talked about something, across every tool, with a snippet.</p></div>
+      <div class="card" data-r style="--d:120ms"><div class="names"><code>get_session_context</code></div><p>The latest messages of one session, so you pick up where you left off.</p></div>
+      <div class="card" data-r><div class="names"><code>send_to_session</code><code>get_job</code><code>cancel_job</code></div><p>Send a message live into an open session, or as a background job you can check or stop.</p></div>
+      <div class="card" data-r style="--d:60ms"><div class="names"><code>run_agent</code><code>answer_approval</code><code>get_run</code></div><p>Beta. Live runs that stream every step and stop for your approval before risky ones.</p></div>
+      <div class="card" data-r style="--d:120ms"><div class="names"><code>list_dir</code><code>read_file</code><code>git_log</code></div><p>Read files and git history in shared folders. Read only.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="screens">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">Dashboard</p>
+      <h2>See every question. Change anything.</h2>
+      <p>A dashboard on localhost, behind a private link, shows what each AI app asked and what came back. It is never reachable through the tunnel. Screenshots use demo data.</p>
+    </div>
+    <div data-r>
+      <div class="tabs" role="tablist" aria-label="Dashboard screenshots">
+        <button role="tab" aria-selected="true" data-i="0">Live activity<span class="bar"></span></button>
+        <button role="tab" aria-selected="false" data-i="1">Sessions<span class="bar"></span></button>
+        <button role="tab" aria-selected="false" data-i="2">Setup guide<span class="bar"></span></button>
+        <button role="tab" aria-selected="false" data-i="3">Approved apps<span class="bar"></span></button>
+        <button role="tab" aria-selected="false" data-i="4">Settings<span class="bar"></span></button>
+      </div>
+      <div class="browser">
+        <div class="tb"><i></i><i></i><i></i><span>127.0.0.1:8788</span></div>
+        <div class="stage">
+          <img class="on" src="images/dashboard-activity.webp" width="1600" height="1250" alt="DeskBridge dashboard, live activity: AI apps searching sessions, reading files and sending a task, each with its result" data-cap="Every tool call, from every connected app, with its result.">
+          <img src="images/dashboard-sessions.webp" width="1600" height="1250" loading="lazy" alt="DeskBridge dashboard listing Claude Code, Codex and Gemini CLI sessions, with a live badge on a session open in a terminal" data-cap="Sessions across tools. The live badge marks one open in a terminal.">
+          <img src="images/dashboard-setup-3.webp" width="1600" height="1250" loading="lazy" alt="DeskBridge setup guide, putting the computer online with your own address or a quick test address" data-cap="The setup guide puts the computer online with one button.">
+          <img src="images/dashboard-apps.webp" width="1600" height="1250" loading="lazy" alt="DeskBridge dashboard, approved apps: Claude on, other AI apps switched on one by one" data-cap="Only the AI apps you switch on can sign in.">
+          <img src="images/dashboard-settings.webp" width="1600" height="1875" loading="lazy" alt="DeskBridge dashboard settings: shared folders, sending tasks and what tasks may do" data-cap="Shared folders, sending tasks and what tasks may do.">
+        </div>
+      </div>
+      <p class="cap" id="cap" aria-live="polite">Every tool call, from every connected app, with its result.</p>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="security">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">Security</p>
+      <h2>Whoever signs in can act on your machine. So the defaults are strict.</h2>
+    </div>
+    <div class="sec">
+      <div class="card" data-r><div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>OAuth 2.1 with PKCE</h3><p>Tokens are stored hashed, access tokens last an hour and refresh tokens rotate. Five wrong passwords lock sign-in for 15 minutes.</p></div>
+      <div class="card" data-r style="--d:60ms"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div><h3>Approved apps only</h3><p>Sign-in codes go only to the AI apps you switch on, so a stranger can't connect their own client.</p></div>
+      <div class="card" data-r style="--d:120ms"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg></div><h3>Shared folders only</h3><p>Every path is resolved to its real location and must sit inside a shared folder. Symlinks that lead outside are refused.</p></div>
+      <div class="card" data-r><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20L20 4"/></svg></div><h3>Secrets stay hidden</h3><p>.env files, keys, .ssh, .aws and credential files are never listed or read. Binary files are refused.</p></div>
+      <div class="card" data-r style="--d:60ms"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></div><h3>Audit log</h3><p>Every tool call is logged on your computer with time, app, tool, arguments and result. File contents are not logged.</p></div>
+      <div class="card" data-r style="--d:120ms"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></div><h3>Tasks are opt-in</h3><p>Sending tasks is off until you turn it on, its tools ask before each call by default, and jobs stop after 30 minutes.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="compare">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">How it compares</p>
+      <h2>Other tools reach part of this.</h2>
+    </div>
+    <div class="scroll" data-r>
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col" class="us">DeskBridge</th><th scope="col">Desktop Commander</th><th scope="col">supergateway + tunnel</th><th scope="col">Local Commander</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Use from the Claude phone app</th><td class="us">Yes</td><td>No, runs beside Claude Desktop</td><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Reads Claude Code, Codex, Gemini sessions</th><td class="us">Yes</td><td>No</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Searches across sessions</th><td class="us">Yes</td><td>No</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Sends tasks into a session</th><td class="us">Yes</td><td>No</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Sign-in built in</th><td class="us">Yes, OAuth, approved apps only</td><td>Not needed (local)</td><td>You add it</td><td>Yes</td></tr>
+          <tr><th scope="row">Traffic goes through</th><td class="us">Your own tunnel</td><td>Nowhere</td><td>Your own tunnel</td><td>Their server</td></tr>
+          <tr><th scope="row">Price</th><td class="us">Free, MIT</td><td>Free</td><td>Free</td><td>Free tier, then paid</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" data-r>If you only want Claude to run commands on the machine it is sitting on, Desktop Commander is the better fit. DeskBridge is for reaching your machines from somewhere else, starting with your AI sessions.</p>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="install">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">Quick start</p>
+      <h2>Running in about ten minutes.</h2>
+      <p>Needs Node.js 20 or later. For a fixed address, a domain on Cloudflare; DeskBridge downloads <code>cloudflared</code> for you. DeskBridge is not on npm yet, so install it from GitHub. <code>npx deskbridge</code> will work once it is published.</p>
+    </div>
+    <div class="quick">
+      <div class="codewrap" data-r>
+<pre class="code"><span class="c"># install from GitHub</span>
+<span class="p">$</span> git clone https://github.com/ashwinsingh2007/deskbridge
+<span class="p">$</span> cd deskbridge
+<span class="p">$</span> npm install &amp;&amp; npm run build &amp;&amp; npm link
+
+<span class="c"># start it: opens the setup guide</span>
+<span class="p">$</span> deskbridge
+
+<span class="c"># keep it running: start at login</span>
+<span class="p">$</span> deskbridge install
+
+<span class="c"># use Claude Code as usual, now reachable live</span>
+<span class="p">$</span> deskbridge claude</pre>
+        <button type="button" class="copy" data-copy="git clone https://github.com/ashwinsingh2007/deskbridge
+cd deskbridge
+npm install && npm run build && npm link
+deskbridge">Copy</button>
+      </div>
+      <ol>
+        <li data-r><b>Set a password.</b> Twelve characters or more. AI apps ask for it once, when you connect them.</li>
+        <li data-r style="--d:60ms"><b>Share a folder.</b> The one where you keep code, such as <code>~/Projects</code>. Don't share your whole home folder.</li>
+        <li data-r style="--d:120ms"><b>Put the computer online.</b> Your own address on a Cloudflare domain, or a quick test address that changes on restart.</li>
+        <li data-r style="--d:180ms"><b>Add the connector.</b> In Claude, open Customize, then Connectors, then Add custom connector. Paste your address ending in <code>/mcp</code> and click Connect. Connectors added on the web also work in the phone app.</li>
+        <li data-r style="--d:240ms"><b>Ask.</b> "List my recent sessions" is a good first test.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<section class="block" id="faq">
+  <div class="wrap">
+    <div class="head" data-r>
+      <p class="eyebrow">FAQ</p>
+      <h2>Questions people ask.</h2>
+    </div>
+    <div class="faq" data-r>
+      <details><summary>What is DeskBridge?</summary><p>A free, open-source MCP server that runs on your own computer. You add its URL to an AI app such as Claude, ChatGPT or Cursor, sign in once, and that AI can search and read your AI coding sessions and project folders, and send tasks into a session.</p></details>
+      <details><summary>What is MCP?</summary><p>The Model Context Protocol is an open standard that lets AI apps call tools on other systems. Claude, ChatGPT, Cursor and many other apps can connect to remote MCP servers, which is how they reach DeskBridge.</p></details>
+      <details><summary>Which AI apps can connect?</summary><p>Any app that supports remote MCP servers with OAuth: Claude on the web, desktop and phone, ChatGPT with custom connectors, Cursor, VS Code and MCP-capable command-line tools. You approve each one in the dashboard.</p></details>
+      <details><summary>Which coding agents does it read?</summary><p>Claude Code is stable; Codex and Gemini CLI are in beta. DeskBridge lists their sessions, shows the latest messages of one, searches across all of them, and can send a message into a session and return the reply.</p></details>
+      <details><summary>Will a message from my phone show up in my open terminal?</summary><p>Yes, if you started Claude Code with <code>deskbridge claude</code>. The message appears as a new turn and the reply goes back to the app. Other sessions get the task as a background job instead. Live delivery is tested on macOS so far.</p></details>
+      <details><summary>Does my code go through someone else's server?</summary><p>No. Requests go from the AI app through your own Cloudflare Tunnel to your computer. DeskBridge has no hosted part. The AI app sees what its tools return, as with any connector.</p></details>
+      <details><summary>Do I need my own domain?</summary><p>No. The quick tunnel gives you a free address with no account, though it changes when DeskBridge restarts. A domain on Cloudflare gives you an address that never changes, which suits a connector you keep.</p></details>
+      <details><summary>Can the AI change my files?</summary><p>Not by default. File tools are read only. Only the task tools can change things, through your coding agent, and they are off until you turn on "Sending tasks" and choose a permission mode. Live runs (beta) stop and ask before each risky step.</p></details>
+      <details><summary>Is it on npm?</summary><p>Not yet. Install it from GitHub with <code>git clone</code>, <code>npm install</code>, <code>npm run build</code> and <code>npm link</code>, then run <code>deskbridge</code>.</p></details>
+      <details><summary>Is it free?</summary><p>Yes. It is MIT licensed and runs on Mac, Windows and Linux.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2 data-r>Your sessions, <span class="grad">reachable from any AI.</span></h2>
+    <p data-r style="--d:80ms">Free and open source. Runs on your computer, behind your own tunnel.</p>
+    <div class="cta" data-r style="--d:160ms">
+      <div class="cmd"><span><span class="p">$</span> git clone https://github.com/ashwinsingh2007/deskbridge</span><button type="button" class="copy" data-copy="git clone https://github.com/ashwinsingh2007/deskbridge">Copy</button></div>
+      <a class="btn btn-glow" href="https://github.com/ashwinsingh2007/deskbridge">Star on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="by">DeskBridge is open source and built by <a href="https://dataotto.com/products">DataOtto</a>.</span>
+    <a href="https://github.com/ashwinsingh2007/deskbridge">GitHub</a>
+    <a href="https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/ashwinsingh2007/deskbridge/issues">Issues</a>
+    <a href="https://dataotto.com">dataotto.com</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var doc = document.body; doc.classList.remove('no-js');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // header
+  var hdr = document.getElementById('top');
+  var onScroll = function () { hdr.classList.toggle('scrolled', window.scrollY > 12); };
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // reveals
+  var els = document.querySelectorAll('[data-r]');
+  if (reduce || !('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); }
+  else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    els.forEach(function (e) { io.observe(e); });
+  }
+
+  // card spotlight
+  document.querySelectorAll('.card').forEach(function (c) {
+    c.addEventListener('pointermove', function (e) {
+      var r = c.getBoundingClientRect();
+      c.style.setProperty('--x', (e.clientX - r.left) + 'px');
+      c.style.setProperty('--y', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  // copy buttons
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(b.dataset.copy).then(function () {
+        var t = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = t; }, 1500);
+      });
+    });
+  });
+
+  // screenshot tabs
+  var tabs = document.querySelectorAll('.tabs button');
+  var imgs = document.querySelectorAll('.stage img');
+  var cap = document.getElementById('cap');
+  var cur = 0, auto = !reduce, timer;
+  function show(i) {
+    cur = i;
+    tabs.forEach(function (t, k) {
+      t.setAttribute('aria-selected', k === i ? 'true' : 'false');
+      var bar = t.querySelector('.bar'); bar.classList.remove('run'); void bar.offsetWidth;
+      if (k === i && auto) bar.classList.add('run');
+    });
+    imgs.forEach(function (im, k) { im.classList.toggle('on', k === i); });
+    cap.textContent = imgs[i].dataset.cap;
+    clearTimeout(timer);
+    if (auto) timer = setTimeout(function () { show((cur + 1) % imgs.length); }, 6000);
+  }
+  tabs.forEach(function (t, k) { t.addEventListener('click', function () { auto = false; show(k); }); });
+  var screens = document.getElementById('screens');
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (en, o) { if (en[0].isIntersecting) { show(0); o.disconnect(); } }, { threshold: 0.3 }).observe(screens);
+  }
+
+  // hero scene
+  var msg = 'Send this to my billing session: add a test for the dead-letter table.';
+  var typed = document.getElementById('typed');
+  var chip = document.getElementById('chip'), chipTxt = document.getElementById('chiptxt');
+  var reply = document.getElementById('reply');
+  var w1 = document.getElementById('w1'), w2 = document.getElementById('w2');
+  var hub = document.getElementById('hub');
+  var lis = hub.querySelectorAll('li');
+  var tl = ['t1', 't2', 't3', 't4'].map(function (id) { return document.getElementById(id); });
+  function hot(name) { lis.forEach(function (l) { l.classList.toggle('hot', l.dataset.t === name); }); }
+  function pulse() { hub.classList.remove('active'); void hub.offsetWidth; hub.classList.add('active'); }
+  function send(w, dir) { w.classList.remove('go', 'ret'); void w.offsetWidth; w.classList.add(dir); }
+
+  if (reduce) {
+    typed.textContent = msg; chip.classList.add('show', 'done'); reply.classList.add('show');
+    tl.forEach(function (t) { t.classList.add('show'); }); hot('send_to_session');
+    return;
+  }
+
+  var timers = [];
+  function at(ms, fn) { timers.push(setTimeout(fn, ms)); }
+  function run() {
+    timers.forEach(clearTimeout); timers = [];
+    typed.textContent = ''; chip.className = 'chip fade'; reply.classList.remove('show');
+    tl.forEach(function (t) { t.classList.remove('show'); }); hot(null);
+    w1.classList.remove('go', 'ret'); w2.classList.remove('go', 'ret');
+    var i = 0;
+    at(400, function type() {
+      typed.textContent = msg.slice(0, ++i);
+      if (i < msg.length) timers.push(setTimeout(type, 26 + Math.random() * 30));
+    });
+    var t0 = 400 + msg.length * 41;
+    at(t0, function () { chipTxt.textContent = 'search_sessions'; chip.classList.add('show', 'on'); send(w1, 'go'); });
+    at(t0 + 700, function () { pulse(); hot('search_sessions'); });
+    at(t0 + 1400, function () { chipTxt.textContent = 'send_to_session'; hot('send_to_session'); pulse(); send(w2, 'go'); });
+    at(t0 + 2100, function () { tl[0].classList.add('show'); });
+    at(t0 + 2800, function () { tl[1].classList.add('show'); });
+    at(t0 + 3600, function () { tl[2].classList.add('show'); });
+    at(t0 + 4600, function () { tl[3].classList.add('show'); send(w2, 'ret'); });
+    at(t0 + 5300, function () { pulse(); send(w1, 'ret'); });
+    at(t0 + 6000, function () { chip.classList.remove('on'); chip.classList.add('done'); reply.classList.add('show'); hot(null); });
+    at(t0 + 10500, run);
+  }
+
+  // run only while the scene is on screen
+  var scene = document.getElementById('scene'), running = false;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (en) {
+      var vis = en[0].isIntersecting;
+      if (vis && !running) { running = true; run(); }
+      else if (!vis && running) { running = false; timers.forEach(clearTimeout); timers = []; }
+    }, { threshold: 0.2 }).observe(scene);
+  } else { run(); }
+})();
+</script>
+</body>
+</html>
