@@ -201,7 +201,11 @@ async function sendLive(deps: ToolDeps, sessionId: string, message: string, wait
   const { file, summary } = deps.sessions.find(sessionId, 'claude-code'); // also enforces shared folders
   const label = summary.title ?? summary.firstPrompt ?? sessionId;
   if (s.waitingFor) {
-    throw new Error(`The session "${label}" is open but waiting for someone at the terminal (${s.waitingFor}). Answer it there first.`);
+    throw new Error(
+      s.answerable
+        ? `The session "${label}" is waiting for an answer (${s.waitingFor}). Call list_pending to see the question, then answer_question.`
+        : `The session "${label}" is open but waiting for someone at the terminal (${s.waitingFor}). Answer it there first.`,
+    );
   }
   const accepted = live.accepts(s);
   const since = Date.now();
@@ -313,9 +317,72 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     },
     audited(deps, 'get_session_context', async (args: { sessionId: string; agent?: string; messages?: number; maxCharsPerMessage?: number }) => {
       const ctx = await deps.sessions.context(args.sessionId, args);
+      // A question or permission prompt open in the terminal right now (not in the transcript yet).
+      const liveS = deps.live?.find(args.sessionId);
+      const waiting = liveS ? await deps.live!.pending(liveS).catch(() => null) : null;
+      const out = waiting
+        ? { ...ctx, waitingForYou: { kind: waiting.kind, question: waiting.text, options: waiting.options.map((o) => ({ n: o.n, label: o.label, description: o.description, typesText: o.freeText || undefined })), howToAnswer: 'answer_question with this sessionId and the option number, or text for a typed answer' } }
+        : liveS?.waitingFor
+          ? { ...ctx, waitingForYou: { atTerminalOnly: liveS.waitingFor, note: 'Started without "deskbridge claude", so this can only be answered at the terminal.' } }
+          : ctx;
       return {
-        text: `${DATA_NOTE}\n${JSON.stringify(ctx, null, 2)}`,
+        text: `${DATA_NOTE}\n${JSON.stringify(out, null, 2)}`,
         summary: `${ctx.agent} · ${short(ctx.title ?? ctx.firstPrompt ?? ctx.sessionId, 60)}`,
+      };
+    }),
+  );
+
+  server.registerTool(
+    'list_pending',
+    {
+      title: 'Questions waiting for you',
+      description:
+        'Everything on this computer waiting for your answer: questions a live Claude Code session is asking (AskUserQuestion, with the full text and options), permission prompts ("Do you want to run …?") and approvals from live ACP runs. Answer sessions with answer_question and ACP runs with answer_approval. Only relay what the user actually chose.',
+      inputSchema: {},
+      annotations: ro,
+    },
+    audited(deps, 'list_pending', async () => {
+      const live = deps.live ? await deps.live.allPending() : { answerable: [], atTerminalOnly: [] };
+      const sessions = live.answerable.map((p) => ({
+        sessionId: p.sessionId,
+        session: p.name ?? p.cwd,
+        kind: p.kind,
+        question: p.text,
+        options: p.options.map((o) => ({ n: o.n, label: o.label, description: o.description, typesText: o.freeText || undefined })),
+      }));
+      const terminalOnly = live.atTerminalOnly.map((s) => ({ sessionId: s.sessionId, session: s.name ?? s.cwd, waitingFor: s.waitingFor, note: 'Answer at the terminal (not started with "deskbridge claude").' }));
+      const runs = (deps.acp?.approvals() ?? []).map((p) => ({ approvalId: p.approvalId, runId: p.runId, agent: p.agent, asks: p.title, options: p.options.map((o) => o.name) }));
+      const total = sessions.length + terminalOnly.length + runs.length;
+      return {
+        text: total ? `${DATA_NOTE}\n${JSON.stringify({ sessions, runs, terminalOnly }, null, 2)}` : 'Nothing is waiting for an answer.',
+        summary: total ? `${total} waiting` : 'nothing waiting',
+      };
+    }),
+  );
+
+  server.registerTool(
+    'answer_question',
+    {
+      title: 'Answer a session\'s question',
+      description:
+        'Answer the question or permission prompt a live Claude Code session is showing (see list_pending): give the option number (or its label), or text for a typed answer. The answer is entered in that terminal, as if typed there. Only send what the user actually chose. If another question follows, it is returned.',
+      inputSchema: {
+        sessionId: z.string().describe('Session id from list_pending'),
+        option: z.union([z.number().int().min(1), z.string()]).optional().describe('Option number, or the option label'),
+        text: z.string().max(4000).optional().describe('A typed answer, for "Type something else" or "No, and tell Claude what to do"'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: deps.cfg.send.markDestructive, openWorldHint: false },
+    },
+    audited(deps, 'answer_question', async (a: { sessionId: string; option?: number | string; text?: string }) => {
+      if (!deps.live) throw new Error('Live sessions are not available.');
+      if (a.option === undefined && !a.text) throw new Error('Give option (a number or label) or text.');
+      deps.sessions.find(a.sessionId, 'claude-code'); // the session must be in a shared folder
+      const s = deps.live.find(a.sessionId);
+      if (!s) throw new Error('That session is not open in a terminal right now.');
+      const r = await deps.live.answer(s, { option: a.option, text: a.text });
+      return {
+        text: `Answered with "${r.picked}".${r.next ? `\nAnother prompt is open now:\n${DATA_NOTE}\n${JSON.stringify({ kind: r.next.kind, question: r.next.text, options: r.next.options.map((o) => ({ n: o.n, label: o.label })) }, null, 2)}` : ''}`,
+        summary: `answered "${r.picked.slice(0, 50)}"`,
       };
     }),
   );

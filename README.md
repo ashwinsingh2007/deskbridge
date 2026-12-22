@@ -1,19 +1,19 @@
 # DeskBridge
 
-Talk to the AI coding sessions on your computer from your phone, or from any AI app.
+Connect any AI to the AI on any of your machines.
 
 [![npm](https://img.shields.io/npm/v/deskbridge?color=2547D0)](https://www.npmjs.com/package/deskbridge)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
 ![macOS · Linux · Windows](https://img.shields.io/badge/os-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-2547D0)
 
-DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server. You run it on the computer where you code, and add it to Claude (or ChatGPT, Cursor, or any MCP client) as a custom connector. From then on you can ask, from anywhere:
+DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server that turns the AI coding sessions on a machine (Claude Code, Codex, Gemini CLI) into something any other AI can reach. Run it on a laptop, a desktop or a server, and Claude on your phone, ChatGPT, Cursor, or an agent running somewhere else can find those sessions, read them, ask them questions, hand them work and answer their questions, all through one connector. For example:
 
 - "Which of my sessions worked on the Razorpay webhook retries?"
 - "What did I decide in that session?"
 - "Send this to that session: add a test for the dead-letter table."
 
-It reads your Claude Code, Codex and Gemini CLI sessions and the project folders you share, and it can send a task into a session and bring the reply back. If the session is open in a terminal, the message shows up there live.
+If the session is open in a terminal, the message shows up there live, and when that session asks a question or wants permission, you can answer it from wherever you are.
 
 ## Quick start
 
@@ -36,6 +36,19 @@ You need Node.js 20 or later. For a fixed address you also need a domain on Clou
 ## The problem
 
 Planning often happens away from the desk, in the Claude app or by voice on the phone. The code, and the Claude Code session that knows all about it, stay on your laptop. Every switch means explaining the same context again, and there is no way to tell the session at your desk "do this next" from your phone. DeskBridge closes that gap without sending your code to a third-party service.
+
+## Use cases
+
+| From | To | What it looks like |
+| --- | --- | --- |
+| Your phone (Claude app, by voice) | Claude Code on your laptop | "What was I doing in the billing session?" then "tell it to add the missing test". The message appears in the laptop terminal and the reply comes back to the phone. |
+| An agent on a server | Sessions on your laptop | A nightly agent asks your laptop's sessions what changed today and writes the standup, or hands a failing CI job to the session that owns that code. |
+| One computer's AI | Another computer's AI | Claude Code on your desktop asks the session on your laptop how it set up the auth flow, instead of you copying context across. |
+| ChatGPT, Cursor or Claude | Local Claude Code, Codex, Gemini CLI | Plan in ChatGPT, then send the plan to the Codex session that has the repo open. Review in Cursor with the context of the Claude Code session that wrote the code. |
+| You, away from the desk | A session waiting on a question | The session asks "Use Postgres or SQLite?" or "Allow `npm publish`?". You see the full question and options on your phone and answer there. |
+| A teammate taking over | Your sessions | Hand off with "read the last 30 messages of the payments session and continue from there", without a written summary. |
+
+Each machine runs its own DeskBridge with its own address and sign-in. Any AI app that supports remote MCP servers with OAuth can connect to it; you approve which ones in the dashboard.
 
 ## How it works
 
@@ -74,6 +87,16 @@ flowchart TD
 
 - **Live delivery.** Start Claude Code with `deskbridge claude` (plus any flags you normally use, for example `deskbridge claude --dangerously-skip-permissions`). You get the normal Claude Code screen. A message from your phone appears in that terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. This uses Claude Code's own per-session inbox and token; your global Claude Code settings are not changed. A message can't answer a permission prompt or dialog that is open in the terminal; DeskBridge reports that instead.
 - **Background jobs.** For every other session, DeskBridge runs the tool headless (`claude -p`, `codex exec`, `gemini -p`) in the session's folder. It waits up to 50 seconds; longer work returns a job id you can check with `get_job` or watch in the dashboard. The same task sent twice within five minutes is not started twice.
+
+### Answering questions and permission prompts from anywhere
+
+When a live session stops to ask something, an AskUserQuestion menu or a prompt like "Do you want to run `npm publish`?", the question isn't in the session's history yet, so other tools can't see it. DeskBridge can, for sessions started with `deskbridge claude`: it runs Claude Code in a terminal it owns, keeps a copy of the screen, and reads the question and every option off it.
+
+- `list_pending` lists everything waiting for you: questions and permission prompts in live sessions (full text and options), and approvals from ACP runs.
+- `get_session_context` includes the open question too, under `waitingForYou`.
+- `answer_question` answers it with an option number, the option's label, or typed text (for "Type something else" or "No, and tell Claude what to do"). DeskBridge types the answer into that terminal, exactly as you would.
+
+Your own keyboard keeps working as normal; whichever answer comes first wins. This needs the `node-pty` package, which installs with DeskBridge on macOS and Windows (and on Linux with a C++ build toolchain). Without it, `deskbridge claude` still runs and messages still arrive live, but questions can only be answered at the terminal.
 
 ### Live runs and approvals over ACP (beta)
 
@@ -162,6 +185,8 @@ Switch the app on first in the dashboard (Connected apps → Which apps may conn
 | `search_sessions` | Which session talked about something, with a snippet |
 | `get_session_context` | The latest messages of one session |
 | `send_to_session` | Sends a message: live into an open session, or as a background job |
+| `list_pending` | Questions, permission prompts and approvals waiting for an answer, with full text and options |
+| `answer_question` | Answers a live session's question or permission prompt by option or typed text |
 | `get_job`, `cancel_job` | Checks or stops a background job |
 | `run_agent`, `get_run`, `cancel_run` | Live ACP runs |
 | `list_approvals`, `answer_approval` | Permission requests from live runs |
@@ -255,7 +280,7 @@ npm run build
 
 ## Roadmap
 
-1. Answer terminal permission prompts from the phone for live sessions.
+1. Push notifications to the phone when a session starts waiting for an answer.
 2. More local tools: Cursor agent, OpenCode, Aider.
 3. Several computers in one network, so an agent on one can ask another.
 4. Tested Windows and Linux paths for live delivery (built, so far tested on macOS).

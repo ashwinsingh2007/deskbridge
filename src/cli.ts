@@ -16,6 +16,7 @@ import { install, uninstall } from './service.js';
 import { VERSION } from './version.js';
 import { runCommand, watchCommand, approvalsCommand } from './watch.js';
 import { LiveRegistry } from './live.js';
+import { loadPty, hostInPty } from './pty-host.js';
 import { findBin } from './agents/index.js';
 
 const HELP = `DeskBridge ${VERSION}: bridge any AI to the computers on your desk.
@@ -143,9 +144,25 @@ async function claudeCommand(args: string[]): Promise<void> {
   const env = { ...process.env };
   delete env.CLAUDE_CODE_MESSAGING_SOCKET;
   delete env.CLAUDE_CODE_MESSAGING_TOKEN;
-  const child = spawn(bin, [...args, ...extra], { stdio: 'inherit', env, shell: process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin) });
   const live = new LiveRegistry(cfg.dataDir);
-  if (child.pid) live.mark(child.pid, { startedAt: new Date().toISOString(), cwd: process.cwd(), args });
+  const startedAt = new Date().toISOString();
+
+  // Preferred: run Claude Code in a pseudo-terminal DeskBridge owns, so a question or
+  // permission prompt can also be answered from the phone. Same screen, same keys.
+  const ptyLib = process.stdin.isTTY && process.stdout.isTTY ? loadPty() : undefined;
+  if (ptyLib) {
+    const host = hostInPty(ptyLib, bin, [...args, ...extra], env, (pid) => live.controlPath(pid));
+    live.mark(host.pid, { startedAt, cwd: process.cwd(), args, control: host.control, token: host.token });
+    for (const sig of ['SIGINT', 'SIGQUIT'] as const) process.on(sig, () => {});
+    const code = await host.exited;
+    live.unmark(host.pid);
+    process.exit(code);
+  }
+
+  // Fallback: plain child process. Messages still arrive live; prompts must be answered here.
+  if (process.stdin.isTTY) console.error('deskbridge: answering prompts from the phone is unavailable here (node-pty could not load).');
+  const child = spawn(bin, [...args, ...extra], { stdio: 'inherit', env, shell: process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin) });
+  if (child.pid) live.mark(child.pid, { startedAt, cwd: process.cwd(), args });
   // The terminal sends Ctrl+C to Claude Code itself; DeskBridge just waits for it to end.
   for (const sig of ['SIGINT', 'SIGQUIT'] as const) process.on(sig, () => {});
   // Closing the window or a kill: pass it on, so Claude Code ends cleanly and the marker goes.

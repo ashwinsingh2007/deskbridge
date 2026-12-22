@@ -1,6 +1,7 @@
 import { connect } from 'node:net';
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { parsePrompt, keysFor, type ScreenPrompt } from './prompts.js';
 import { join } from 'node:path';
 
 /**
@@ -24,6 +25,15 @@ export interface LiveSession {
   socketPath: string;
   /** Started with `deskbridge claude`, so it accepts DeskBridge's messages without asking. */
   viaDeskBridge: boolean;
+  /** Its prompts can be answered from DeskBridge (it runs in DeskBridge's own terminal). */
+  answerable: boolean;
+}
+
+export interface PendingPrompt extends ScreenPrompt {
+  sessionId: string;
+  pid: number;
+  cwd?: string;
+  name?: string;
 }
 
 export type PostResult = 'sent' | 'not_live' | 'failed';
@@ -59,10 +69,102 @@ export class LiveRegistry {
 
   unmark(pid: number): void {
     rmSync(join(this.markDir(), `${pid}.json`), { force: true });
+    if (process.platform !== 'win32') rmSync(join(this.markDir(), `${pid}.ctl`), { force: true });
   }
 
   private marked(pid: number): boolean {
     return existsSync(join(this.markDir(), `${pid}.json`));
+  }
+
+  /** Where `deskbridge claude` listens for screen and key requests for this process. */
+  controlPath(pid: number): string {
+    return process.platform === 'win32' ? `\\\\.\\pipe\\deskbridge-${pid}` : join(this.markDir(), `${pid}.ctl`);
+  }
+
+  private control(pid: number): { control: string; token: string } | undefined {
+    try {
+      const m = JSON.parse(readFileSync(join(this.markDir(), `${pid}.json`), 'utf8'));
+      return typeof m.control === 'string' && typeof m.token === 'string' ? { control: m.control, token: m.token } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private request(pid: number, body: Record<string, unknown>, timeoutMs = 4000): Promise<Record<string, unknown>> {
+    const c = this.control(pid);
+    if (!c) return Promise.reject(new Error('This session was not started with "deskbridge claude", so its prompts can only be answered at the terminal.'));
+    return new Promise((resolve, reject) => {
+      const sock = connect(c.control);
+      let buf = '';
+      sock.setTimeout(timeoutMs, () => {
+        sock.destroy();
+        reject(new Error('The session did not answer in time.'));
+      });
+      sock.on('data', (d) => (buf += d));
+      sock.on('end', () => {
+        try {
+          const r = JSON.parse(buf);
+          r.error ? reject(new Error(String(r.error))) : resolve(r);
+        } catch {
+          reject(new Error('Bad reply from the session.'));
+        }
+      });
+      sock.on('error', (e) => reject(e));
+      sock.on('connect', () => sock.write(JSON.stringify({ token: c.token, ...body }) + '\n'));
+    });
+  }
+
+  async screen(pid: number): Promise<string[]> {
+    const r = await this.request(pid, { cmd: 'screen' });
+    return Array.isArray(r.lines) ? (r.lines as string[]) : [];
+  }
+
+  /** The question or permission prompt a live session is showing, if any. */
+  async pending(s: LiveSession): Promise<PendingPrompt | null> {
+    if (!s.answerable) return null;
+    // Claude Code marks a session that waits on a prompt; skip reading busy or idle ones.
+    const fresh = this.find(s.sessionId) ?? s;
+    if (fresh.status !== 'waiting' && !fresh.waitingFor) return null;
+    const p = parsePrompt(await this.screen(s.pid));
+    return p ? { ...p, sessionId: s.sessionId, pid: s.pid, cwd: s.cwd, name: s.name } : null;
+  }
+
+  /** Every open prompt across live sessions (answerable ones read from their screen). */
+  async allPending(): Promise<{ answerable: PendingPrompt[]; atTerminalOnly: LiveSession[] }> {
+    const answerable: PendingPrompt[] = [];
+    const atTerminalOnly: LiveSession[] = [];
+    for (const s of this.list()) {
+      if (s.answerable) {
+        const p = await this.pending(s).catch(() => null);
+        if (p) answerable.push(p);
+      } else if (s.waitingFor) atTerminalOnly.push(s);
+    }
+    return { answerable, atTerminalOnly };
+  }
+
+  /**
+   * Answer the prompt a session shows: by option number, by option label, or with free text
+   * (which picks the "type something else" style option first). Returns the screen's next prompt,
+   * if another question follows.
+   */
+  async answer(s: LiveSession, choice: { option?: number | string; text?: string }): Promise<{ picked: string; next: PendingPrompt | null }> {
+    const p = await this.pending(s);
+    if (!p) throw new Error('That session is not showing a question or permission prompt right now.');
+    let opt = typeof choice.option === 'number' ? p.options.find((o) => o.n === choice.option) : undefined;
+    if (!opt && typeof choice.option === 'string') {
+      const want = choice.option.trim().toLowerCase();
+      opt = p.options.find((o) => o.label.toLowerCase() === want) ?? p.options.find((o) => o.label.toLowerCase().startsWith(want));
+    }
+    if (!opt && choice.text) opt = p.options.find((o) => o.freeText);
+    if (!opt) throw new Error(`No such option. Choose one of: ${p.options.map((o) => `${o.n}. ${o.label}`).join(' · ')}`);
+    const steps = keysFor(opt, opt.freeText ? choice.text : undefined);
+    for (const k of steps) {
+      await this.request(s.pid, { cmd: 'keys', data: k });
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    await new Promise((r) => setTimeout(r, 900));
+    const next = await this.pending(s).catch(() => null);
+    return { picked: `${opt.n}. ${opt.label}${opt.freeText && choice.text ? `: ${choice.text}` : ''}`, next: next && next.text !== p.text ? next : null };
   }
 
   /** Remove markers of processes that are gone (a hard kill skips the normal cleanup). */
@@ -114,6 +216,7 @@ export class LiveRegistry {
         waitingFor: typeof d.waitingFor === 'string' && d.waitingFor ? d.waitingFor : undefined,
         socketPath,
         viaDeskBridge: this.marked(pid),
+        answerable: !!this.control(pid),
       });
     }
     // Newest process first, in case a session id is open twice.

@@ -1,7 +1,7 @@
 {
   "name": "deskbridge",
   "version": "0.3.0",
-  "description": "Talk to your AI coding sessions from your phone or any AI app. Self-hosted MCP server: Claude, ChatGPT, Cursor and any MCP client can search, read and send tasks to your Claude Code, Codex and Gemini CLI sessions, live in an open terminal or in the background, with ACP live runs and approvals, over your own Cloudflare Tunnel.",
+  "description": "Connect any AI to the AI on any of your machines. Self-hosted MCP server: Claude (phone or desktop), ChatGPT, Cursor or an agent on a server can search, read and message your Claude Code, Codex and Gemini CLI sessions, live in an open terminal, and answer their questions and permission prompts remotely, over your own Cloudflare Tunnel.",
   "keywords": [
     "mcp",
     "mcp-server",
@@ -32,7 +32,11 @@
     "approvals",
     "claude-code-sessions",
     "mcp-connector",
-    "custom-connector"
+    "custom-connector",
+    "ask-user-question",
+    "remote-approval",
+    "agent-to-agent",
+    "multi-machine"
   ],
   "homepage": "https://github.com/ashwinsingh2007/deskbridge#readme",
   "repository": {
@@ -78,6 +82,7 @@
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.15.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@xterm/headless": "^6.0.0",
     "express": "^5.3.0",
     "zod": "^4.6.7"
   },
@@ -87,5 +92,8 @@
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "optionalDependencies": {
+    "node-pty": "^1.1.0"
   }
 }
