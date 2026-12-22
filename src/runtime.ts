@@ -103,7 +103,7 @@ export class Runtime {
       this.tunnel.start(this.cfg.tunnel);
     }
     this.build();
-    void this.deps.search.refresh(60_000);
+    void this.deps.search.refresh(60_000).catch((e) => console.error('index refresh failed:', e));
     return this.cfg;
   }
 
