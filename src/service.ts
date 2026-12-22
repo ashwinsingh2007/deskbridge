@@ -17,7 +17,7 @@ export function install(): string {
   const { node, script } = startCommand();
   if (!existsSync(script)) throw new Error(`Build first: ${script} is missing (npm run build).`);
   if (PKG_ROOT.includes('_npx')) {
-    throw new Error('Install DeskBridge globally first so the path stays put: npm install -g deskbridge, then deskbridge install');
+    throw new Error('Install DeskBridge globally first so the path stays put: npm install -g deskbridge-cli, then deskbridge install');
   }
   const logDir = join(homedir(), '.deskbridge');
   mkdirSync(logDir, { recursive: true });
