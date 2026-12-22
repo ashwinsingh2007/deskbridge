@@ -1,0 +1,7 @@
+{
+  "port": 8787,
+  "publicUrl": "https://bridge.example.com",
+  "allowedRoots": ["~/Projects"],
+  "claudeProjectsDir": "~/.claude/projects",
+  "dataDir": "~/.deskbridge"
+}

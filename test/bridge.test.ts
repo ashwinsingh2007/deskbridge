@@ -1,0 +1,238 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import type { Server } from 'node:http';
+import { parseConfig, type Config } from '../src/config.js';
+import { PathPolicy, PathDenied } from '../src/paths.js';
+import { SessionStore } from '../src/sessions.js';
+import { hashPassword, verifyPassword } from '../src/auth.js';
+import { buildApp } from '../src/server.js';
+
+const tmp = mkdtempSync(join(tmpdir(), 'bridge-test-'));
+const root = join(tmp, 'root');
+const proj = join(root, 'proj');
+const outside = join(tmp, 'outside');
+const claudeDir = join(tmp, 'claude-projects');
+const dataDir = join(tmp, 'data');
+const PASSWORD = 'correct horse battery';
+const IN_ID = '11111111-1111-4111-8111-111111111111';
+const OUT_ID = '22222222-2222-4222-8222-222222222222';
+
+function line(o: unknown) {
+  return JSON.stringify(o) + '\n';
+}
+
+beforeAll(() => {
+  mkdirSync(join(proj, 'sub'), { recursive: true });
+  mkdirSync(outside, { recursive: true });
+  writeFileSync(join(proj, 'a.txt'), 'one\ntwo\nthree\n');
+  writeFileSync(join(proj, 'sub', 'b.ts'), 'export const b = 1;\n');
+  writeFileSync(join(proj, '.env'), 'SECRET=1\n');
+  writeFileSync(join(outside, 'secret.txt'), 'nope\n');
+  symlinkSync(outside, join(proj, 'escape'));
+
+  mkdirSync(join(claudeDir, 'p1'), { recursive: true });
+  writeFileSync(
+    join(claudeDir, 'p1', `${IN_ID}.jsonl`),
+    line({ type: 'user', cwd: proj, gitBranch: 'main', timestamp: '2026-12-20T10:00:00Z', message: { role: 'user', content: '<system-reminder>noise</system-reminder>Plan the bridge' } }) +
+      line({ type: 'assistant', cwd: proj, timestamp: '2026-12-20T10:00:05Z', message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'x' }, { type: 'text', text: 'Here is the plan.' }, { type: 'tool_use', name: 'Bash', input: {} }] } }) +
+      line({ type: 'user', cwd: proj, message: { role: 'user', content: [{ type: 'tool_result', content: 'ok' }] } }) +
+      line({ type: 'ai-title', aiTitle: 'Bridge planning' }),
+  );
+  writeFileSync(
+    join(claudeDir, 'p1', `${OUT_ID}.jsonl`),
+    line({ type: 'user', cwd: outside, message: { role: 'user', content: 'Outside work' } }),
+  );
+});
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+describe('PathPolicy', () => {
+  it('allows paths inside a root and refuses the rest', () => {
+    const p = new PathPolicy([root], parseConfig({ allowedRoots: [root] }).denyPatterns);
+    expect(p.resolve(join(proj, 'a.txt'))).toContain('a.txt');
+    expect(p.resolve('proj/sub/b.ts')).toContain('b.ts');
+    expect(() => p.resolve(join(proj, '..', '..', 'outside', 'secret.txt'))).toThrow(PathDenied);
+    expect(() => p.resolve(join(proj, 'escape', 'secret.txt'))).toThrow(PathDenied);
+    expect(() => p.resolve(join(proj, '.env'))).toThrow(/denied/);
+    expect(() => p.resolve('/etc/passwd')).toThrow(PathDenied);
+  });
+});
+
+describe('SessionStore', () => {
+  const policy = () => new PathPolicy([root], []);
+
+  it('lists only sessions in allowed folders, with title and first prompt', () => {
+    const list = new SessionStore(claudeDir, policy()).list();
+    expect(list.map((s) => s.sessionId)).toEqual([IN_ID]);
+    expect(list[0].title).toBe('Bridge planning');
+    expect(list[0].firstPrompt).toBe('Plan the bridge');
+  });
+
+  it('returns recent messages without noise, thinking or tool results', async () => {
+    const ctx = await new SessionStore(claudeDir, policy()).context(IN_ID);
+    expect(ctx.messages).toEqual([
+      { role: 'user', at: '2026-12-20T10:00:00Z', text: 'Plan the bridge' },
+      { role: 'assistant', at: '2026-12-20T10:00:05Z', text: 'Here is the plan.', tools: ['Bash'] },
+    ]);
+  });
+
+  it('refuses sessions outside the allowed folders and bad ids', async () => {
+    const store = new SessionStore(claudeDir, policy());
+    await expect(store.context(OUT_ID)).rejects.toThrow(/outside/);
+    await expect(store.context('../../etc/passwd')).rejects.toThrow(/No session/);
+  });
+});
+
+describe('password hashing', () => {
+  it('verifies the right password only', () => {
+    const h = hashPassword(PASSWORD);
+    expect(verifyPassword(PASSWORD, h)).toBe(true);
+    expect(verifyPassword('wrong', h)).toBe(false);
+    expect(verifyPassword(PASSWORD, undefined)).toBe(false);
+  });
+});
+
+describe('OAuth + MCP over HTTP', () => {
+  let server: Server;
+  let base: string;
+  let cfg: Config;
+
+  beforeAll(async () => {
+    const port = 18000 + Math.floor(Math.random() * 2000);
+    base = `http://127.0.0.1:${port}`;
+    cfg = parseConfig({ port, publicUrl: base, allowedRoots: [root], claudeProjectsDir: claudeDir, dataDir, passwordHash: hashPassword(PASSWORD) });
+    mkdirSync(dataDir, { recursive: true });
+    const { app } = buildApp(cfg);
+    await new Promise<void>((res) => {
+      server = app.listen(port, '127.0.0.1', () => res());
+    });
+  });
+
+  afterAll(() => new Promise<void>((res) => server.close(() => res())));
+
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const redirect = 'http://localhost:6274/callback';
+
+  async function register(redirectUri = redirect): Promise<string> {
+    const r = await fetch(`${base}/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'test', redirect_uris: [redirectUri], token_endpoint_auth_method: 'none' }),
+    });
+    expect(r.status).toBe(201);
+    return (await r.json()).client_id;
+  }
+
+  function authorizeUrl(clientId: string, redirectUri = redirect) {
+    const u = new URL(`${base}/authorize`);
+    u.search = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: redirectUri, code_challenge: challenge, code_challenge_method: 'S256', state: 'xyz' }).toString();
+    return u.href;
+  }
+
+  async function login(clientId: string, password: string) {
+    const page = await (await fetch(authorizeUrl(clientId))).text();
+    const request = /name="request" value="([^"]+)"/.exec(page)![1];
+    return fetch(`${base}/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ request, password }),
+      redirect: 'manual',
+    });
+  }
+
+  async function mcp(tokenValue: string | undefined, body: unknown) {
+    const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+    if (tokenValue) headers.authorization = `Bearer ${tokenValue}`;
+    const r = await fetch(`${base}/mcp`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const raw = await r.text();
+    const data = raw.split('\n').find((l) => l.startsWith('data:'));
+    return { status: r.status, headers: r.headers, json: data ? JSON.parse(data.slice(5)) : raw ? JSON.parse(raw) : null };
+  }
+
+  it('publishes OAuth metadata', async () => {
+    const r = await fetch(`${base}/.well-known/oauth-authorization-server`);
+    expect((await r.json()).code_challenge_methods_supported).toContain('S256');
+  });
+
+  it('refuses /mcp without a token and points at the metadata', async () => {
+    const r = await mcp(undefined, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    expect(r.status).toBe(401);
+    expect(r.headers.get('www-authenticate')).toContain('resource_metadata');
+  });
+
+  it('refuses redirect hosts that are not allowed', async () => {
+    const clientId = await register('https://evil.example/cb');
+    const r = await fetch(authorizeUrl(clientId, 'https://evil.example/cb'), { redirect: 'manual' });
+    expect(r.status).not.toBe(200);
+  });
+
+  it('rejects a wrong password', async () => {
+    const clientId = await register();
+    const r = await login(clientId, 'not it');
+    expect(r.status).toBe(401);
+  });
+
+  it('runs the whole flow: login, token, tools, refresh, audit', async () => {
+    const clientId = await register();
+    const r = await login(clientId, PASSWORD);
+    expect(r.status).toBe(302);
+    const loc = new URL(r.headers.get('location')!);
+    expect(loc.searchParams.get('state')).toBe('xyz');
+    const code = loc.searchParams.get('code')!;
+
+    const tok = await fetch(`${base}/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier, client_id: clientId, redirect_uri: redirect }),
+    });
+    expect(tok.status).toBe(200);
+    const tokens = await tok.json();
+    expect(tokens.access_token).toBeTruthy();
+
+    // A code works once.
+    const again = await fetch(`${base}/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: verifier, client_id: clientId, redirect_uri: redirect }),
+    });
+    expect(again.status).toBe(400);
+
+    const init = await mcp(tokens.access_token, {
+      jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } },
+    });
+    expect(init.json.result.serverInfo.name).toBe('deskbridge');
+
+    const list = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    expect(list.json.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(
+      ['get_session_context', 'git_log', 'list_dir', 'list_sessions', 'read_file'],
+    );
+
+    const read = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_file', arguments: { path: 'proj/a.txt', offset: 2, limit: 1 } } });
+    expect(read.json.result.content[0].text).toContain('two');
+    expect(read.json.result.content[0].text).not.toContain('three');
+
+    const denied = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'read_file', arguments: { path: 'proj/.env' } } });
+    expect(denied.json.result.isError).toBe(true);
+
+    const dir = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'list_dir', arguments: { path: 'proj', depth: 2 } } });
+    expect(dir.json.result.content[0].text).toContain('b.ts');
+    expect(dir.json.result.content[0].text).not.toContain('.env');
+
+    const refreshed = await fetch(`${base}/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId }),
+    });
+    expect(refreshed.status).toBe(200);
+
+    const audit = readFileSync(join(dataDir, 'audit.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    expect(audit.map((a) => a.tool)).toEqual(['read_file', 'read_file', 'list_dir']);
+    expect(audit[1].ok).toBe(false);
+    expect(audit[0].clientId).toBe(clientId);
+  });
+});
