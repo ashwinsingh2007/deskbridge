@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in DeskBridge doesn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please don't paste passwords, tokens, tunnel addresses or private file contents: replace them with placeholders like `your-tunnel.example.com`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: I asked Claude on my phone to answer a question in a `deskbridge claude` session, and…
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `deskbridge claude`
+        2. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Setup, dashboard or tunnel
+        - Sign-in (OAuth) or connecting an AI app
+        - Sessions (list, search, read)
+        - Sending tasks or live delivery (`deskbridge claude`)
+        - Questions and approvals (list_pending, answer_question, ACP)
+        - Live runs (`deskbridge run` / `watch`)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DeskBridge version
+      description: Output of `deskbridge --version`
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Node.js version and AI tools
+      description: '`node --version`, and the AI app and local tools involved (e.g. Claude app on iOS, Claude Code 2.1, Codex CLI)'
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from `~/.deskbridge/server.log` or the terminal. Remove anything private first.
+      render: text
