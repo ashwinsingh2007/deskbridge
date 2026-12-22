@@ -3,6 +3,7 @@
 Connect any AI to the AI on any of your machines.
 
 [![npm](https://img.shields.io/npm/v/deskbridge-cli?color=2547D0)](https://www.npmjs.com/package/deskbridge-cli)
+[![CI](https://github.com/ashwinsingh2007/deskbridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ashwinsingh2007/deskbridge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
 ![macOS · Linux · Windows](https://img.shields.io/badge/os-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-2547D0)
@@ -277,6 +278,12 @@ npm run build
 ```
 
 `src/agents/` has one adapter per local AI tool, `src/live.ts` the live delivery, `src/acp.ts` the ACP client, `src/tools.ts` and `src/run-tools.ts` the MCP tools, and `src/dashboard.ts` with `dashboard/index.html` the dashboard.
+
+## Contributing and security
+
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](https://github.com/ashwinsingh2007/deskbridge/blob/main/CONTRIBUTING.md) and the [Code of Conduct](https://github.com/ashwinsingh2007/deskbridge/blob/main/CODE_OF_CONDUCT.md). Changes are listed in the [changelog](https://github.com/ashwinsingh2007/deskbridge/blob/main/CHANGELOG.md).
+
+Found a vulnerability? Report it privately, as described in [SECURITY.md](https://github.com/ashwinsingh2007/deskbridge/blob/main/SECURITY.md), not in a public issue.
 
 ## Roadmap
 
