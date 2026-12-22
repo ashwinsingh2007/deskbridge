@@ -83,6 +83,8 @@ Each app opens your DeskBridge sign-in page once. Enter the password and you're 
 
 `send_to_session`, `get_job` and `cancel_job` only appear after you turn on "Sending tasks" in the dashboard.
 
+By default `send_to_session` and `cancel_job` are marked as destructive in their MCP tool annotations, so Claude asks you to approve every call even if you picked "Always allow". To stop the prompts, turn off "Mark send/cancel as destructive" under Settings → Sending tasks in the dashboard, then set both tools to "Always allow" in Claude ([Customize → Connectors](https://claude.ai/customize/connectors) → DeskBridge). Claude reads tool settings when it connects, so reconnect the connector or start a new chat if it still asks. ChatGPT, Cursor and other MCP apps work the same way. The trade-off: a connected app can then start tasks on your computer without you confirming each one, so keep the task permission mode tight.
+
 ## Local AI tools
 
 | Tool | Sessions read from | Sending tasks | Status |
@@ -102,7 +104,7 @@ Anyone with a valid sign-in can do what DeskBridge allows, so the defaults are s
 - Every path is resolved to its real path and must sit inside a shared folder. Symlinks that point outside are refused, and so are sessions whose folder is outside.
 - Names like `.env`, `*.pem`, `id_rsa*`, `.ssh`, `.aws` and `credentials*` are never listed or read. Binary files are refused.
 - Git runs with `core.fsmonitor` and hooks switched off, so a repo's own config can't make it run a program.
-- Sending tasks is off until you turn it on. Its permission mode (read only, edits, auto, everything) maps to each tool's own modes. Jobs stop after 30 minutes, at most 3 run at once, and a stop kills every process the job started.
+- Sending tasks is off until you turn it on, and its tools are marked destructive so apps ask before each call unless you switch that off. Its permission mode (read only, edits, auto, everything) maps to each tool's own modes. Jobs stop after 30 minutes, at most 3 run at once, and a stop kills every process the job started.
 - Both servers listen on 127.0.0.1. Only the MCP port goes through the tunnel. The dashboard needs a secret link, checks the Host header against DNS rebinding, and refuses writes from other sites.
 - Every tool call is logged to `~/.deskbridge/audit.log` with time, app, tool, arguments and result. File contents are not logged.
 

@@ -86,8 +86,13 @@ const ConfigSchema = z.object({
       maxBudgetUsd: z.number().positive().optional(),
       /** A session written to within this many seconds counts as open, and is forked instead. */
       openSessionSeconds: z.number().int().nonnegative().default(120),
+      /**
+       * Mark send_to_session and cancel_job as destructive in their MCP tool annotations.
+       * On (default): apps like Claude ask before every call. Off: apps can honour "Always allow".
+       */
+      markDestructive: z.boolean().default(true),
     })
-    .default({ enabled: false, permissionMode: 'acceptEdits', allowedTools: [], timeoutMinutes: 30, maxConcurrent: 3, openSessionSeconds: 120 }),
+    .default({ enabled: false, permissionMode: 'acceptEdits', allowedTools: [], timeoutMinutes: 30, maxConcurrent: 3, openSessionSeconds: 120, markDestructive: true }),
   /** How AI apps reach this computer. */
   tunnel: z
     .object({

@@ -342,6 +342,9 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
 function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOptional<z.ZodString>): void {
   const jobs = deps.jobs!;
   const send = deps.cfg.send;
+  // Clients such as Claude ask before every call to a destructive tool, even with "Always allow" set.
+  // The dashboard setting lets the user trade that prompt for fewer interruptions.
+  const changing = { readOnlyHint: false, destructiveHint: send.markDestructive, openWorldHint: false };
 
   server.registerTool(
     'send_to_session',
@@ -357,7 +360,7 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
         fork: z.enum(['auto', 'always', 'never']).optional().describe('auto (default): fork only when the session is open right now'),
         waitSeconds: z.number().int().min(0).max(50).optional().describe('How long to wait for a quick reply, default 20'),
       },
-      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+      annotations: changing,
     },
     audited(
       deps,
@@ -422,7 +425,7 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
       title: 'Cancel a job',
       description: 'Stop a running send_to_session job and everything it started.',
       inputSchema: { jobId: z.string() },
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      annotations: changing,
     },
     audited(deps, 'cancel_job', async ({ jobId }: { jobId: string }) => ({
       text: jobs.cancel(jobId) ? `Cancelling ${jobId}.` : `Job ${jobId} is not running.`,

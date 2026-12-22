@@ -216,6 +216,15 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
         <h2>Sending tasks</h2>
         <div class="setting"><div><b>Let AI apps send tasks to your sessions</b><div class="meta">A local AI tool (like Claude Code) runs the task on this computer and the reply goes back to the app.</div></div><label class="switch"><input type="checkbox" id="sendOn"><span></span></label></div>
         <div class="setting"><div><b>What tasks may do</b><div class="meta" id="modeHelp"></div></div><select id="mode" style="width:auto"><option value="plan">Only look</option><option value="acceptEdits">Edit files</option><option value="auto">Edit and run safe commands</option><option value="bypassPermissions">Anything</option></select></div>
+        <div class="setting"><div><b>Mark send/cancel as destructive (asks every time)</b><div class="meta">On: Claude and other apps ask you to approve every task they send, even if you chose "Always allow". Off: they can remember "Always allow", so tasks run without a prompt. That is faster but means a connected app can start tasks on this computer without you confirming each one, so keep "What tasks may do" tight.</div></div><label class="switch"><input type="checkbox" id="destructive"><span></span></label></div>
+        <div class="meta" id="destructiveHelp" style="padding:12px 14px;border-radius:10px;background:var(--bg);margin-top:4px;font-size:13.5px;line-height:1.6">
+          <b style="display:inline">After you change this:</b>
+          <ol style="margin:6px 0 0;padding-left:20px">
+            <li><b>Claude:</b> open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Customize → Connectors</a> (older apps: Settings → Connectors) → DeskBridge, and set <code>send_to_session</code> and <code>cancel_job</code> to <b>Always allow</b>.</li>
+            <li>Claude reads tool settings when it connects. If it still asks, disconnect and reconnect DeskBridge, then start a new chat or call.</li>
+            <li><b>ChatGPT, Cursor and other MCP apps:</b> the same applies. Allow the two tools in that app's connector or MCP settings, then reconnect or start a new chat.</li>
+          </ol>
+        </div>
       </div>
       <div class="card">
         <h2>Local AI tools</h2>
@@ -453,6 +462,8 @@ function renderSettings() {
   $('#mode').value = S.send.permissionMode;
   $('#mode').disabled = !S.send.enabled;
   $('#modeHelp').textContent = MODES[S.send.permissionMode][1];
+  $('#destructive').checked = S.send.markDestructive !== false;
+  $('#destructive').disabled = !S.send.enabled;
   $('#agents').innerHTML = S.agents.map((a) => `<div class="setting"><div><b>${esc(a.label)} ${a.experimental ? '<span class="tag">beta</span>' : ''}</b><div class="meta">${a.installed ? 'Installed on this computer' : 'Not installed'}${a.canResume ? '' : ' · tasks start a new session'}</div></div><label class="switch"><input type="checkbox" data-agent="${esc(a.id)}" ${a.enabled ? 'checked' : ''}><span></span></label></div>`).join('');
   $('#appsList').innerHTML = S.apps.map((a) => `<div class="setting"><div><b>${esc(a.label)}</b><div class="meta">${esc(a.note || '')}</div></div><label class="switch"><input type="checkbox" data-app="${esc(a.id)}" ${a.enabled ? 'checked' : ''}><span></span></label></div>`).join('');
 }
@@ -533,6 +544,7 @@ document.addEventListener('change', (e) => {
   if (d.agent) run(save({ agents: { [d.agent]: { enabled: i.checked } } }));
   if (i.id === 'sendOn') run(save({ send: { enabled: i.checked } }, i.checked ? 'Sending tasks is on' : 'Sending tasks is off'));
   if (i.id === 'mode') run(save({ send: { permissionMode: i.value } }));
+  if (i.id === 'destructive') run(save({ send: { markDestructive: i.checked } }, i.checked ? 'Apps will ask before every task' : 'Apps may remember "Always allow". Update it in Claude.'));
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
