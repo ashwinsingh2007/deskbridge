@@ -3,7 +3,7 @@
 Talk to the AI coding sessions on your computer from your phone, or from any AI app.
 
 [![npm](https://img.shields.io/npm/v/deskbridge?color=2547D0)](https://www.npmjs.com/package/deskbridge)
-[![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
 ![macOS · Linux · Windows](https://img.shields.io/badge/os-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-2547D0)
 
@@ -31,7 +31,7 @@ deskbridge claude                    # use Claude Code as usual, now reachable l
 
 You need Node.js 20 or later. For a fixed address you also need a domain on Cloudflare; without one, the guide offers a free quick address.
 
-![Setup guide: putting the computer online](docs/images/dashboard-setup-3.png)
+![Setup guide: putting the computer online](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-setup-3.png)
 
 ## The problem
 
@@ -39,7 +39,7 @@ Planning often happens away from the desk, in the Claude app or by voice on the 
 
 ## How it works
 
-![How DeskBridge works](docs/images/how-it-works.svg)
+![How DeskBridge works](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/how-it-works.svg)
 
 1. You add one URL, such as `https://your-tunnel.example.com/mcp`, to your AI app as a custom connector. The app talks MCP to it.
 2. A Cloudflare Tunnel carries those requests to your computer. Your computer connects out to Cloudflare, so no router port is opened.
@@ -147,11 +147,11 @@ Switch the app on first in the dashboard (Connected apps → Which apps may conn
 
 | Live activity | Sessions across tools |
 | --- | --- |
-| ![Live activity](docs/images/dashboard-activity.png) | ![Sessions, one open live](docs/images/dashboard-sessions.png) |
+| ![Live activity](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-activity.png) | ![Sessions, one open live](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-sessions.png) |
 
 | Connected apps | Settings |
 | --- | --- |
-| ![Connected and approved apps](docs/images/dashboard-apps.png) | ![Settings](docs/images/dashboard-settings.png) |
+| ![Connected and approved apps](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-apps.png) | ![Settings](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-settings.png) |
 
 ## Tools
 
@@ -187,7 +187,7 @@ The task tools appear only after you turn on "Sending tasks" in the dashboard.
 
 ## Configuration
 
-The dashboard writes `~/.deskbridge/config.json`; you rarely need to edit it. Environment variables (or a `.env` file in the current folder or `~/.deskbridge/`) override it. See [.env.example](.env.example) and [config.example.json](config.example.json).
+The dashboard writes `~/.deskbridge/config.json`; you rarely need to edit it. Environment variables (or a `.env` file in the current folder or `~/.deskbridge/`) override it. See [.env.example](https://github.com/ashwinsingh2007/deskbridge/blob/main/.env.example) and [config.example.json](https://github.com/ashwinsingh2007/deskbridge/blob/main/config.example.json).
 
 | Variable | Meaning |
 | --- | --- |
@@ -262,4 +262,4 @@ npm run build
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE).
