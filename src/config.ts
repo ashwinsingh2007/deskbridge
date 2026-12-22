@@ -125,13 +125,42 @@ export function parseConfig(raw: unknown): Config {
   return finish(ConfigSchema.parse(raw));
 }
 
-/** Load the config, creating a default one on first run. */
+/**
+ * Environment overrides, so machine-specific values (your hostname, ports, paths) can live in
+ * the environment or a local .env file instead of anything committed. See .env.example.
+ */
+export function applyEnv(raw: Record<string, any>, env: NodeJS.ProcessEnv = process.env): Record<string, any> {
+  const out = { ...raw };
+  const num = (v?: string) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
+  if (num(env.DESKBRIDGE_PORT)) out.port = num(env.DESKBRIDGE_PORT);
+  if (num(env.DESKBRIDGE_DASHBOARD_PORT)) out.dashboardPort = num(env.DESKBRIDGE_DASHBOARD_PORT);
+  if (env.DESKBRIDGE_PUBLIC_URL) out.publicUrl = env.DESKBRIDGE_PUBLIC_URL;
+  if (env.DESKBRIDGE_DATA_DIR) out.dataDir = env.DESKBRIDGE_DATA_DIR;
+  if (env.DESKBRIDGE_ALLOWED_ROOTS) out.allowedRoots = env.DESKBRIDGE_ALLOWED_ROOTS.split(',').map((s) => s.trim()).filter(Boolean);
+  if (env.DESKBRIDGE_TUNNEL_HOSTNAME) out.tunnel = { ...(out.tunnel ?? {}), mode: 'named', hostname: env.DESKBRIDGE_TUNNEL_HOSTNAME };
+  return out;
+}
+
+/** Load a local .env (current folder, then ~/.deskbridge/.env) into process.env, without overriding what is set. */
+export function loadDotEnv(): void {
+  for (const f of [resolve('.env'), resolve(expandHome('~/.deskbridge/.env'))]) {
+    if (!existsSync(f)) continue;
+    for (const line of readFileSync(f, 'utf8').split(/\r?\n/)) {
+      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+      if (!m || line.trim().startsWith('#')) continue;
+      const v = m[2].replace(/^(['"])(.*)\1$/, '$2');
+      if (process.env[m[1]] === undefined) process.env[m[1]] = v;
+    }
+  }
+}
+
+/** Load the config, creating a default one on first run. Environment overrides win. */
 export function loadConfig(path = configPath()): Config {
   if (!existsSync(path)) {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     writeFileSync(path, JSON.stringify({ allowedRoots: [], apps: { claude: true } }, null, 2) + '\n', { mode: 0o600 });
   }
-  const cfg = parseConfig(JSON.parse(readFileSync(path, 'utf8')));
+  const cfg = parseConfig(applyEnv(JSON.parse(readFileSync(path, 'utf8'))));
   mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
   return cfg;
 }
@@ -140,7 +169,7 @@ export function loadConfig(path = configPath()): Config {
 export function patchConfigFile(patch: Record<string, unknown>, path = configPath()): Config {
   const raw = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
   const merged = deepMerge(raw, patch);
-  const cfg = parseConfig(structuredClone(merged)); // validate before writing
+  const cfg = parseConfig(applyEnv(structuredClone(merged))); // validate before writing; env still wins
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const tmp = path + '.tmp';
   writeFileSync(tmp, JSON.stringify(merged, null, 2) + '\n', { mode: 0o600 });

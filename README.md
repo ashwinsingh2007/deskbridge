@@ -11,8 +11,6 @@ DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server. It ru
 
 It sits behind your own Cloudflare Tunnel and an OAuth sign-in that only the AI apps you approve can use. A dashboard on localhost shows every question asked and lets you change anything.
 
-Website: [deskbridge.dataotto.com](https://deskbridge.dataotto.com)
-
 ![How DeskBridge works](docs/images/how-it-works.svg)
 
 ## What you can ask
@@ -139,6 +137,8 @@ deskbridge status         Show settings
 ```
 
 Settings live in `~/.deskbridge/config.json` (see [config.example.json](config.example.json)). The dashboard edits the same file. `DESKBRIDGE_CONFIG` points to a different one.
+
+Machine-specific values can come from the environment instead, or from a `.env` file in the current folder or in `~/.deskbridge/` (see [.env.example](.env.example)): `DESKBRIDGE_TUNNEL_HOSTNAME`, `DESKBRIDGE_PUBLIC_URL`, `DESKBRIDGE_PORT`, `DESKBRIDGE_DASHBOARD_PORT`, `DESKBRIDGE_DATA_DIR` and `DESKBRIDGE_ALLOWED_ROOTS`. They override the config file. Your password hash, sign-in tokens and audit log stay in `~/.deskbridge/`, outside any repo; never commit that folder or a `.env`.
 
 ## FAQ
 

@@ -1,5 +1,19 @@
 node_modules/
 dist/
-config.json
 *.log
 .DS_Store
+
+# Local settings and secrets: never commit
+.env
+.env.*
+!.env.example
+config.json
+.deskbridge/
+auth.json
+dashboard.key
+search-index.json
+*.pem
+*.key
+*.p12
+cloudflared/
+.cloudflared/

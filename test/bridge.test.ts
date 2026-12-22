@@ -19,7 +19,8 @@ const proj = join(root, 'proj');
 const outside = join(tmp, 'outside');
 const claudeDir = join(tmp, 'claude-projects');
 const dataDir = join(tmp, 'data');
-const PASSWORD = 'correct horse battery';
+// Throwaway password for the in-process test server; random per run, never a real credential.
+const PASSWORD = process.env.DESKBRIDGE_TEST_PASSWORD ?? randomBytes(18).toString('base64url');
 const IN_ID = '11111111-1111-4111-8111-111111111111';
 const OUT_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -287,9 +288,9 @@ describe('dashboard', () => {
       const state = await (await fetch(`${base}/api/state`, { headers: { cookie } })).json();
       expect(state.passwordSet).toBe(false);
       expect(state.allowedRoots).toHaveLength(1);
-      const noHeader = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{"password":"long enough password"}' });
+      const noHeader = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) });
       expect(noHeader.status).toBe(403);
-      const ok = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-deskbridge': '1' }, body: '{"password":"long enough password"}' });
+      const ok = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-deskbridge': '1' }, body: JSON.stringify({ password: PASSWORD }) });
       expect(ok.status).toBe(200);
       expect(rt.cfg.passwordHash).toBeTruthy();
       // DNS rebinding: a foreign Host header is refused even with the cookie.

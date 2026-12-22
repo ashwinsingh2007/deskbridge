@@ -117,3 +117,12 @@ describe('search terms', () => {
     expect(terms('Where did I fix the razorpay webhook_retry in api.ts?')).toEqual(['fix', 'razorpay', 'webhook_retry', 'api.ts']);
   });
 });
+
+describe('environment overrides', () => {
+  it('lets machine-specific values come from the environment', async () => {
+    const { applyEnv } = await import('../src/config.js');
+    const out = applyEnv({ port: 1, tunnel: { name: 'x' } }, { DESKBRIDGE_PORT: '9000', DESKBRIDGE_TUNNEL_HOSTNAME: 'bridge.example.com', DESKBRIDGE_ALLOWED_ROOTS: '~/a, ~/b' });
+    expect(out).toMatchObject({ port: 9000, allowedRoots: ['~/a', '~/b'], tunnel: { name: 'x', mode: 'named', hostname: 'bridge.example.com' } });
+    expect(applyEnv({ port: 1 }, { DESKBRIDGE_PORT: 'abc' }).port).toBe(1);
+  });
+});

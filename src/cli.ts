@@ -7,7 +7,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { platform } from 'node:os';
 import express from 'express';
-import { loadConfig, patchConfigFile } from './config.js';
+import { loadConfig, patchConfigFile, loadDotEnv } from './config.js';
 import { AuthStore, hashPassword } from './auth.js';
 import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
@@ -117,6 +117,7 @@ async function tunnel(arg?: string) {
 }
 
 async function main() {
+  loadDotEnv();
   const [cmd = 'start', ...rest] = process.argv.slice(2);
   switch (cmd) {
     case 'start':
