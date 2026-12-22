@@ -57,7 +57,7 @@ This uses launchd on macOS, a systemd user service on Linux, and Task Scheduler 
 
 | App | Where to add it |
 | --- | --- |
-| Claude (web, desktop, phone) | Settings → Connectors → Add custom connector, paste the URL |
+| Claude (web, desktop, phone) | [Customize → Connectors](https://claude.ai/customize/connectors) → + Add → Add custom connector, paste the URL. On Team and Enterprise plans an Owner adds it under Organization settings → Connectors |
 | ChatGPT | Settings → Connectors (developer mode), add an MCP server with the URL |
 | Cursor | Settings → MCP → Add a server with the URL |
 | Claude Code, Gemini CLI, Codex on another machine | Add a remote HTTP MCP server with the URL; turn on "Apps on a computer" in the dashboard first |
