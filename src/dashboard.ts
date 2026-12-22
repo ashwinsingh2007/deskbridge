@@ -75,6 +75,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       send: c.send,
       tunnel: { ...c.tunnel, state: rt.tunnel.state },
       runningJobs: rt.jobs.running(),
+      signedInApps: rt.provider.listClients().filter((c) => c.signedIn).map((c) => c.name),
       indexedSessions: rt.deps.search.size,
     };
   };
@@ -117,6 +118,25 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       const p = resolve(expandHome(String(req.body?.path ?? '').trim()));
       const exists = existsSync(p) && statSync(p).isDirectory();
       return { path: p, exists, isHome: p === homedir() };
+    }),
+  );
+
+  // Common project folders that exist on this computer, to offer in setup.
+  api.get(
+    '/folders/suggest',
+    wrap(() => {
+      const h = homedir();
+      const names = ['Projects', 'projects', 'Code', 'code', 'Developer', 'dev', 'src', 'repos', 'workspace', 'work', 'GitHub', 'Documents/GitHub', 'Documents/Projects', 'Sites'];
+      const seen = new Set<string>();
+      return names
+        .map((n) => join(h, n))
+        .filter((p) => {
+          if (!existsSync(p) || !statSync(p).isDirectory()) return false;
+          const key = p.toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
     }),
   );
 

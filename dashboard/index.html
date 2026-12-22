@@ -7,59 +7,129 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232547D0'/%3E%3Cpath d='M7 20h18M10 20v-5a6 6 0 0 1 12 0v5' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#14161a;--muted:#5d6470;--line:#e3e6eb;--accent:#2547D0;--accent-soft:#e8edfc;--ok:#1f8a4c;--warn:#b26a00;--bad:#c0322b;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#161a20;--ink:#e9ecf1;--muted:#98a0ad;--line:#262c35;--accent:#7d97ff;--accent-soft:#1c2440;--ok:#47c27d;--warn:#e0a640;--bad:#ff6b63}}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#14161a;--muted:#5d6470;--faint:#8b929d;--line:#e4e7ec;--accent:#2547D0;--accent-ink:#fff;--accent-soft:#eaefff;--ok:#1f8a4c;--ok-soft:#e6f4ec;--warn:#a46200;--warn-soft:#fdf2e1;--bad:#c0322b;--bad-soft:#fdecea;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0f13;--card:#15181e;--ink:#e9ecf1;--muted:#a0a7b3;--faint:#6f7682;--line:#262b33;--accent:#7d97ff;--accent-ink:#0d0f13;--accent-soft:#1b2342;--ok:#4cc47f;--ok-soft:#14291d;--warn:#e3a648;--warn-soft:#2b2214;--bad:#ff6b63;--bad-soft:#2d1615}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
-.logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:16px}
-.logo svg{width:26px;height:26px}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:550;background:var(--accent-soft);color:var(--accent)}
-.pill.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
-.pill.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
-.pill.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
-.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-.spacer{flex:1}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.88em}
 .muted{color:var(--muted)}
-main{max-width:1080px;margin:0 auto;padding:20px 24px 60px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
-.card h2{font-size:15px;margin:0 0 4px}
-.card h3{font-size:13px;margin:16px 0 6px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.small{font-size:13px}
+.hidden{display:none!important}
+
+/* header */
+header{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.logo svg{width:28px;height:28px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+/* controls */
+button,select,input{font:inherit;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+.btn.danger{color:var(--bad)}
+.btn.sm{min-height:32px;padding:4px 12px;font-size:13.5px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+input[type=text],input[type=password],select{min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}
+input:focus,select:focus,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label.field{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.url{font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1;min-width:240px;overflow:auto;white-space:nowrap}
-button,select,input[type=text],input[type=password]{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;min-height:36px}
-button{cursor:pointer;font-weight:550}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.danger{color:var(--bad)}
-button:disabled{opacity:.5;cursor:default}
-input[type=text],input[type=password]{min-width:260px;flex:1}
-nav{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--line)}
-nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);padding:10px 12px}
-nav button.on{color:var(--ink);border-bottom-color:var(--accent)}
-table{width:100%;border-collapse:collapse}
-td,th{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--muted);font-weight:600}
-tr:last-child td{border-bottom:0}
-.mono{font-family:var(--mono);font-size:12.5px}
-.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
-.step{border:1px solid var(--line);border-radius:10px;padding:12px}
-.step.done{opacity:.6}
-.step b{display:block;margin-bottom:2px}
-.toggle{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
-.toggle:last-child{border-bottom:0}
-.switch{position:relative;width:40px;height:22px;flex:none}
-.switch input{opacity:0;width:0;height:0}
+.row>input{flex:1;min-width:220px}
+
+/* layout */
+main{max-width:1040px;margin:0 auto;padding:28px 24px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:16px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card h3{font-size:15px;margin:0 0 2px}
+.card .lead{color:var(--muted);margin:0 0 14px}
+
+/* wizard */
+.intro{margin:0 0 22px}
+.intro h1{font-size:26px;letter-spacing:-.01em;margin:0 0 6px}
+.intro p{margin:0;color:var(--muted);max-width:720px}
+.wiz{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:start}
+.stepper{position:sticky;top:76px;display:flex;flex-direction:column;gap:4px}
+.st{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;cursor:pointer;border:1px solid transparent;background:none;text-align:left;width:100%}
+.st:hover{background:var(--card)}
+.st.on{background:var(--card);border-color:var(--line)}
+.st .n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--line);color:var(--muted)}
+.st.on .n{background:var(--accent);color:var(--accent-ink)}
+.st.done .n{background:var(--ok);color:#fff}
+.st b{display:block;font-size:14.5px}
+.st span{font-size:12.5px;color:var(--muted)}
+.step h2{font-size:21px;margin:0 0 6px}
+.step .why{color:var(--muted);margin:0 0 18px;max-width:640px}
+.foot{display:flex;gap:10px;align-items:center;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 4px}
+.choice{border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;background:var(--card);text-align:left}
+.choice:hover{border-color:var(--faint)}
+.choice.on{border-color:var(--accent);background:var(--accent-soft)}
+.choice b{display:block;margin-bottom:2px}
+.choice .badge{float:right;font-size:11px;font-weight:700;color:var(--accent)}
+.checks{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:10px}
+.checks li{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+.checks .ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--line);color:var(--muted)}
+.checks li.done .ic{background:var(--ok);color:#fff}
+.checks li .t{flex:1}
+.checks li .t span{display:block;font-size:13px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chip .x{color:var(--muted);font-weight:700}
+.big-url{display:flex;gap:10px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--line);margin:6px 0 4px}
+.big-url code{flex:1;font-size:15px;color:var(--ink);word-break:break-all}
+.apps-tabs{display:flex;gap:6px;margin:18px 0 10px;flex-wrap:wrap}
+ol.how{margin:6px 0 0;padding-left:22px}
+ol.how li{margin:6px 0}
+.wait{display:flex;gap:12px;align-items:center;margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--bg)}
+.wait.ok{background:var(--ok-soft);color:var(--ok);font-weight:600}
+.note{padding:12px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:14px;margin-top:12px}
+
+/* dashboard */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.stat .k{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.stat .v{font-size:18px;font-weight:700;margin-top:4px}
+.stat .s{font-size:13px;color:var(--muted)}
+nav.tabs{display:flex;gap:2px;margin:6px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:11px 14px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .main{flex:1;min-width:0}
+.item .main b{display:block}
+.item .meta{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.item .when{font-size:13px;color:var(--muted);white-space:nowrap}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.avatar{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:700;background:var(--accent-soft);color:var(--accent)}
+.result{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;max-height:240px;overflow:auto;font-size:13.5px}
+.empty{padding:34px 10px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);margin-bottom:4px}
+.setting{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}
+.setting:last-child{border-bottom:0}
+.setting>div{flex:1}
+.setting b{display:block}
+.setting .meta{font-size:13.5px;color:var(--muted)}
+.switch{position:relative;width:44px;height:26px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
 .switch span{position:absolute;inset:0;background:var(--line);border-radius:999px;transition:.15s;cursor:pointer}
-.switch span:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+.switch span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .switch input:checked+span{background:var(--accent)}
 .switch input:checked+span:before{transform:translateX(18px)}
-.result{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px;margin-top:6px;max-height:260px;overflow:auto;font-size:13px}
-.empty{padding:24px;text-align:center;color:var(--muted)}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
-.toast.show{opacity:1}
-.hidden{display:none!important}
-@media (max-width:640px){main{padding:14px}header{padding:12px 14px}td:nth-child(4),th:nth-child(4){display:none}}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;font-weight:500;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:820px){.wiz{grid-template-columns:1fr}.stepper{position:static;flex-direction:row;overflow-x:auto}.st{min-width:150px}.stats{grid-template-columns:1fr 1fr}.choices{grid-template-columns:1fr}main{padding:18px 14px 60px}header{padding:10px 14px}}
 </style>
 </head>
 <body>
@@ -67,90 +137,100 @@ tr:last-child td{border-bottom:0}
   <div class="logo"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2547D0"/><path d="M7 20h18M10 20v-5a6 6 0 0 1 12 0v5" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>DeskBridge</div>
   <span id="status" class="pill"><span class="dot"></span><span>Loading</span></span>
   <span class="spacer"></span>
-  <span id="version" class="muted"></span>
+  <button class="btn ghost sm hidden" id="toSetup">Setup guide</button>
+  <button class="btn ghost sm hidden" id="toDash">Go to dashboard</button>
+  <span id="version" class="muted small"></span>
 </header>
+
 <main>
-  <section id="setup" class="card hidden">
-    <h2>Finish setting up</h2>
-    <div class="muted">Four steps, then any approved AI app can reach this computer.</div>
-    <div class="steps" id="steps"></div>
-  </section>
-
-  <section class="card">
-    <h2>Connector URL</h2>
-    <div class="muted" id="urlHelp">Paste this into your AI app as a custom connector (MCP server).</div>
-    <div class="row" style="margin-top:10px"><div class="url" id="connector"></div><button id="copy">Copy</button></div>
-  </section>
-
-  <nav id="tabs">
-    <button data-tab="activity" class="on">Activity</button>
-    <button data-tab="sessions">Sessions</button>
-    <button data-tab="jobs">Jobs</button>
-    <button data-tab="apps">Apps</button>
-    <button data-tab="settings">Settings</button>
-  </nav>
-
-  <section data-panel="activity" class="card">
-    <h2>Live activity</h2>
-    <div class="muted">Every question an AI app asked this computer, newest first.</div>
-    <table><thead><tr><th>Time</th><th>App</th><th>Tool</th><th>Details</th><th></th></tr></thead><tbody id="activity"></tbody></table>
-  </section>
-
-  <section data-panel="sessions" class="card hidden">
-    <h2>Sessions</h2>
-    <div class="muted">What the AI apps can see. Search across every local AI tool to check which session holds something.</div>
-    <div class="row" style="margin:12px 0"><input type="text" id="q" placeholder="Search, e.g. webhook retry"><button id="search" class="primary">Search</button></div>
-    <table><thead><tr><th>Tool</th><th>Session</th><th>Folder</th><th>Last active</th></tr></thead><tbody id="sessions"></tbody></table>
-  </section>
-
-  <section data-panel="jobs" class="card hidden">
-    <h2>Jobs</h2>
-    <div class="muted">Tasks AI apps sent to local sessions.</div>
-    <div id="jobs"></div>
-  </section>
-
-  <section data-panel="apps" class="card hidden">
-    <h2>Approved AI apps</h2>
-    <div class="muted">Only these can sign in. Each still needs your password once.</div>
-    <div id="apps"></div>
-    <h3>Signed-in apps</h3>
-    <table><thead><tr><th>App</th><th>Signed in</th><th>Last seen</th><th>Registered</th><th></th></tr></thead><tbody id="clients"></tbody></table>
-    <div class="row" style="margin-top:12px"><button class="danger" id="revokeAll">Sign every app out</button></div>
-  </section>
-
-  <section data-panel="settings" class="hidden">
-    <div class="card">
-      <h2>Password</h2>
-      <div class="muted">AI apps ask for it once when you connect them. Changing it signs every app out.</div>
-      <div class="row" style="margin-top:10px"><input type="password" id="pw" placeholder="12 or more characters" autocomplete="new-password"><button id="savePw" class="primary">Save password</button></div>
+  <!-- SETUP WIZARD -->
+  <section id="wizard" class="hidden">
+    <div class="intro">
+      <h1>Connect your AI to this computer</h1>
+      <p>DeskBridge lets Claude (and other AI apps) search your coding sessions, read your project files and send tasks to them, from your phone or the web. Four short steps.</p>
     </div>
-    <div class="card">
-      <h2>Shared folders</h2>
-      <div class="muted">AI apps can only see files and sessions inside these. Keep the list short; never your whole home folder.</div>
-      <div id="roots" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:10px"><input type="text" id="root" placeholder="/Users/you/Projects or ~/Projects"><button id="addRoot">Add folder</button></div>
+    <div class="wiz">
+      <div class="stepper" id="stepper"></div>
+      <div class="card step" id="stepBody"></div>
     </div>
-    <div class="card">
-      <h2>Local AI tools</h2>
-      <div class="muted">Whose sessions DeskBridge reads and can send tasks to.</div>
-      <div id="agents"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dash" class="hidden">
+    <div class="stats" id="stats"></div>
+    <div class="card" id="connectCard">
+      <h2>Your connector address</h2>
+      <p class="lead">Add this to Claude (or another AI app) as a custom connector.</p>
+      <div class="big-url"><code id="dashUrl"></code><button class="btn sm" data-copy="url">Copy</button></div>
     </div>
-    <div class="card">
-      <h2>Sending tasks</h2>
-      <div class="toggle"><div><b>Let AI apps send tasks to local sessions</b><div class="muted">The local tool runs on this computer and can change files and run commands, within the mode below.</div></div><label class="switch"><input type="checkbox" id="sendOn"><span></span></label></div>
-      <div class="toggle"><div><b>Permission mode</b><div class="muted">Read only: looks, changes nothing. Edits: may edit files. Auto: edits and commands, risky ones blocked (Claude Code). Everything: no checks.</div></div>
-        <select id="mode"><option value="plan">Read only</option><option value="acceptEdits">Edits</option><option value="auto">Auto</option><option value="bypassPermissions">Everything</option></select></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="activity" class="on">Activity</button>
+      <button data-tab="sessions">Sessions</button>
+      <button data-tab="jobs">Tasks</button>
+      <button data-tab="apps">Connected apps</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+
+    <div data-panel="activity" class="card">
+      <h2>Live activity</h2>
+      <p class="lead">Every question an AI app asked this computer, newest first. Updates live.</p>
+      <div class="list" id="activity"></div>
     </div>
-    <div class="card">
-      <h2>Reach this computer from anywhere</h2>
-      <div class="muted" id="tunnelState"></div>
-      <div class="toggle"><div><b>Tunnel</b><div class="muted">Off: only this computer. Quick: free address that changes on restart. Your domain: a fixed address like bridge.example.com (domain on Cloudflare).</div></div>
-        <select id="tmode"><option value="none">Off</option><option value="quick">Quick (free address)</option><option value="named">Your domain</option></select></div>
-      <div id="named" class="hidden">
-        <div class="row" style="margin-top:10px"><input type="text" id="host" placeholder="bridge.example.com"><button id="setupHost" class="primary">Connect domain</button></div>
-        <div class="row" style="margin-top:10px"><button id="cfLogin">Log in to Cloudflare</button><span class="muted" id="cfLoginState"></span></div>
+
+    <div data-panel="sessions" class="card hidden">
+      <h2>Sessions</h2>
+      <p class="lead">What connected AI apps can see. Search to check which session holds something.</p>
+      <div class="row"><input type="text" id="q" placeholder="Search your sessions, e.g. webhook retry"><button class="btn primary" id="search">Search</button></div>
+      <div class="list" id="sessions" style="margin-top:8px"></div>
+    </div>
+
+    <div data-panel="jobs" class="card hidden">
+      <h2>Tasks</h2>
+      <p class="lead">Work that AI apps sent to your local sessions, with the replies.</p>
+      <div class="list" id="jobs"></div>
+    </div>
+
+    <div data-panel="apps" class="hidden">
+      <div class="card">
+        <h2>Connected apps</h2>
+        <p class="lead">Apps that signed in with your password. Sign one out to cut it off at once.</p>
+        <div class="list" id="clients"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger sm" id="revokeAll">Sign every app out</button></div>
       </div>
-      <div class="row" style="margin-top:10px"><button id="cfInstall" class="hidden">Download cloudflared</button></div>
+      <div class="card">
+        <h2>Which apps may connect</h2>
+        <p class="lead">Only apps switched on here can sign in. Each still needs your password.</p>
+        <div id="appsList"></div>
+      </div>
+    </div>
+
+    <div data-panel="settings" class="hidden">
+      <div class="card">
+        <h2>Reach from anywhere</h2>
+        <p class="lead" id="setTunnel"></p>
+        <button class="btn sm" data-goto-step="3">Change</button>
+      </div>
+      <div class="card">
+        <h2>Shared folders</h2>
+        <p class="lead">AI apps can only see files and sessions inside these.</p>
+        <div id="setFolders"></div>
+        <div class="row" style="margin-top:12px"><input type="text" id="setFolderIn" placeholder="Add a folder, e.g. ~/Projects"><button class="btn" id="setFolderAdd">Add</button></div>
+      </div>
+      <div class="card">
+        <h2>Sending tasks</h2>
+        <div class="setting"><div><b>Let AI apps send tasks to your sessions</b><div class="meta">A local AI tool (like Claude Code) runs the task on this computer and the reply goes back to the app.</div></div><label class="switch"><input type="checkbox" id="sendOn"><span></span></label></div>
+        <div class="setting"><div><b>What tasks may do</b><div class="meta" id="modeHelp"></div></div><select id="mode" style="width:auto"><option value="plan">Only look</option><option value="acceptEdits">Edit files</option><option value="auto">Edit and run safe commands</option><option value="bypassPermissions">Anything</option></select></div>
+      </div>
+      <div class="card">
+        <h2>Local AI tools</h2>
+        <p class="lead">Whose sessions DeskBridge reads.</p>
+        <div id="agents"></div>
+      </div>
+      <div class="card">
+        <h2>Password</h2>
+        <p class="lead">Changing it signs every connected app out.</p>
+        <div class="row"><input type="password" id="setPw" placeholder="New password, 12 or more characters" autocomplete="new-password"><button class="btn" id="setPwSave">Change password</button></div>
+      </div>
     </div>
   </section>
 </main>
@@ -159,121 +239,293 @@ tr:last-child td{border-bottom:0}
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const ago = (iso) => { if (!iso) return '—'; const s = (Date.now() - Date.parse(iso)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; };
-const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-let S = null;
+const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - Date.parse(iso)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; };
+const home = (p) => String(p || '').replace(/^\/(Users|home)\/[^/]+/, '~').replace(/^C:\\Users\\[^\\]+/i, '~');
+let S = null, step = 1, appTab = 'claude', pollT = null, view = null;
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2800); }
 async function api(path, body) {
   const r = await fetch('/api' + path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-deskbridge': '1' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
-const act = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
+/** Run an action from a button: spinner while it runs, toast on error. */
+async function busy(btn, fn) {
+  const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>' + label;
+  try { await fn(); } catch (e) { toast(e.message); } finally { btn.disabled = false; btn.innerHTML = label; }
+}
+async function refresh() { S = await api('/state'); render(); }
 
-function renderState(s) {
-  S = s;
-  $('#version').textContent = 'v' + s.version;
-  $('#connector').textContent = s.connectorUrl;
-  const t = s.tunnel.state;
+// ---------- progress ----------
+const T = () => S.tunnel.state;
+const online = () => S.tunnel.mode !== 'none' && T().status === 'on';
+const done = () => [S.passwordSet, S.allowedRoots.length > 0, online(), S.signedInApps.length > 0];
+const allDone = () => done().every(Boolean);
+
+function statusPill() {
   const st = $('#status');
-  const label = !s.passwordSet ? ['warn', 'Set a password'] : !s.allowedRoots.length ? ['warn', 'Add a folder'] : s.tunnel.mode === 'none' ? ['', 'This computer only'] : t.status === 'on' ? ['ok', 'Reachable'] : t.status === 'error' ? ['bad', 'Tunnel problem'] : ['warn', 'Connecting'];
-  st.className = 'pill ' + label[0]; st.lastChild.textContent = label[1];
-  $('#urlHelp').textContent = s.publicReachable ? 'Paste this into your AI app as a custom connector (MCP server).' : 'This address only works on this computer. Turn on a tunnel in Settings to reach it from your phone or the web.';
-
-  const steps = [
-    [s.passwordSet, 'Set a password', 'AI apps ask for it once.', 'settings'],
-    [s.allowedRoots.length > 0, 'Share a folder', 'Pick what AI apps may see.', 'settings'],
-    [s.tunnel.mode !== 'none' && t.status === 'on', 'Turn on a tunnel', 'So your phone and the web can reach it.', 'settings'],
-    [false, 'Connect an AI app', 'Paste the connector URL into Claude, ChatGPT or Cursor.', 'apps'],
-  ];
-  const left = steps.filter((x) => !x[0]).length;
-  $('#setup').classList.toggle('hidden', left <= 1 && steps[0][0] && steps[1][0] && steps[2][0]);
-  $('#steps').innerHTML = steps.map(([done, title, text, tab], i) => `<div class="step ${done ? 'done' : ''}"><b>${done ? '✓ ' : (i + 1) + '. '}${esc(title)}</b><span class="muted">${esc(text)}</span>${done ? '' : `<div style="margin-top:8px"><button data-go="${tab}">Open</button></div>`}</div>`).join('');
-
-  $('#apps').innerHTML = s.apps.map((a) => `<div class="toggle"><div><b>${esc(a.label)}</b><div class="muted">${esc(a.note || a.hosts.join(', '))}</div></div><label class="switch"><input type="checkbox" data-app="${esc(a.id)}" ${a.enabled ? 'checked' : ''}><span></span></label></div>`).join('');
-  $('#roots').innerHTML = s.allowedRoots.length ? s.allowedRoots.map((r) => `<div class="toggle"><span class="mono">${esc(r)}</span><button class="danger" data-rm="${esc(r)}">Remove</button></div>`).join('') : '<div class="empty">No folders shared yet.</div>';
-  $('#agents').innerHTML = s.agents.map((a) => `<div class="toggle"><div><b>${esc(a.label)}</b> ${a.experimental ? '<span class="tag">beta</span>' : ''}<div class="muted">${a.installed ? 'Installed' : 'Not found on this computer'} · sessions in <span class="mono">${esc(a.sessionsDir)}</span>${a.canResume ? '' : ' · tasks start a new session'}</div></div><label class="switch"><input type="checkbox" data-agent="${esc(a.id)}" ${a.enabled ? 'checked' : ''}><span></span></label></div>`).join('');
-  $('#sendOn').checked = s.send.enabled;
-  $('#mode').value = s.send.permissionMode;
-  $('#tmode').value = s.tunnel.mode;
-  $('#host').value = s.tunnel.hostname || '';
-  $('#named').classList.toggle('hidden', s.tunnel.mode !== 'named' && $('#tmode').value !== 'named');
-  $('#cfInstall').classList.toggle('hidden', !!t.cloudflared);
-  $('#cfLoginState').textContent = t.loggedIn ? 'Logged in' : 'Needed once for your own domain';
-  $('#tunnelState').innerHTML = s.tunnel.mode === 'none' ? 'Off.' : `${esc(t.status === 'on' ? 'Running' : t.status)}${t.url ? ' at <span class="mono">' + esc(t.url) + '</span>' : ''}${t.error ? ' · ' + esc(t.error) : ''}`;
+  const [cls, text] = !S.passwordSet || !S.allowedRoots.length ? ['warn', 'Setup not finished']
+    : S.tunnel.mode === 'none' ? ['warn', 'Only on this computer']
+    : T().status === 'on' ? ['ok', 'Online'] : T().status === 'error' ? ['bad', 'Connection problem'] : ['warn', 'Connecting…'];
+  st.className = 'pill ' + cls; st.lastChild.textContent = text;
 }
 
+function render() {
+  $('#version').textContent = 'v' + S.version;
+  statusPill();
+  if (!view) view = allDone() || localStorage.getItem('db_dash') === '1' ? 'dash' : 'wizard';
+  if (location.hash.startsWith('#setup')) view = 'wizard';
+  $('#wizard').classList.toggle('hidden', view !== 'wizard');
+  $('#dash').classList.toggle('hidden', view !== 'dash');
+  $('#toSetup').classList.toggle('hidden', view !== 'dash');
+  $('#toDash').classList.toggle('hidden', view !== 'wizard');
+  if (view === 'wizard') renderWizard(); else renderDash();
+}
+
+// ---------- wizard ----------
+const STEPS = [
+  ['Set a password', 'So only you can connect'],
+  ['Choose folders', 'What your AI may see'],
+  ['Go online', 'Reach this computer from anywhere'],
+  ['Connect Claude', 'Add it as a connector'],
+];
+
+function renderWizard() {
+  const d = done();
+  $('#stepper').innerHTML = STEPS.map(([t, s], i) => `<button class="st ${step === i + 1 ? 'on' : ''} ${d[i] ? 'done' : ''}" data-step="${i + 1}"><span class="n">${d[i] ? '✓' : i + 1}</span><span><b>${t}</b><span>${s}</span></span></button>`).join('');
+  const body = $('#stepBody');
+  clearInterval(pollT);
+  if (step === 1) body.innerHTML = stepPassword();
+  if (step === 2) { body.innerHTML = stepFolders(); loadSuggestions(); }
+  if (step === 3) body.innerHTML = stepOnline();
+  if (step === 4) { body.innerHTML = stepConnect(); pollT = setInterval(checkSignIn, 3000); }
+}
+function next(n) { step = n; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+const footer = (back, nextLabel, nextOk) => `<div class="foot">${back ? `<button class="btn ghost" data-step="${back}">Back</button>` : ''}<span class="spacer"></span><button class="btn ${nextOk ? 'primary' : ''}" data-next="${step + 1}">${esc(nextLabel)}</button></div>`;
+
+function stepPassword() {
+  return `<h2>Set a password</h2>
+  <p class="why">When you add DeskBridge to Claude, a sign-in page opens and asks for this password. You enter it once per app. Without it, nobody can connect.</p>
+  ${S.passwordSet ? `<div class="wait ok">✓ Password is set. You can change it below or continue.</div>` : ''}
+  <label class="field" for="pw1">${S.passwordSet ? 'New password' : 'Password'}</label>
+  <input type="password" id="pw1" placeholder="12 or more characters" autocomplete="new-password">
+  <label class="field" for="pw2">Type it again</label>
+  <input type="password" id="pw2" autocomplete="new-password">
+  <div class="foot"><span class="muted small">Use something you don't use elsewhere.</span><span class="spacer"></span>
+  ${S.passwordSet ? `<button class="btn" data-next="2">Keep current password</button>` : ''}
+  <button class="btn primary" id="pwSave">${S.passwordSet ? 'Change and continue' : 'Save and continue'}</button></div>`;
+}
+
+function stepFolders() {
+  const roots = S.allowedRoots;
+  return `<h2>Choose the folders your AI may see</h2>
+  <p class="why">Pick the folder where you keep your code. Connected AI apps can read files and coding sessions inside it, and nothing outside it. Secrets like <code>.env</code> files and keys are always hidden.</p>
+  <h3 style="margin-top:4px">Shared now</h3>
+  <div class="chips" style="margin:8px 0 18px">${roots.length ? roots.map((r) => `<span class="chip on">${esc(home(r))}<span class="x" data-rm="${esc(r)}" title="Remove" role="button">×</span></span>`).join('') : '<span class="muted">Nothing yet.</span>'}</div>
+  <h3>Suggestions</h3>
+  <div class="chips" id="suggest" style="margin:8px 0 14px"><span class="muted small">Looking…</span></div>
+  <label class="field" for="folderIn">Or type a folder</label>
+  <div class="row"><input type="text" id="folderIn" placeholder="~/Projects"><button class="btn" id="folderAdd">Add</button></div>
+  ${footer(1, roots.length ? 'Continue' : 'Skip for now', roots.length > 0)}`;
+}
+async function loadSuggestions() {
+  try {
+    const list = (await api('/folders/suggest')).filter((p) => !S.allowedRoots.includes(p));
+    const el = $('#suggest'); if (!el) return;
+    el.innerHTML = list.length ? list.map((p) => `<button class="chip" data-add="${esc(p)}">+ ${esc(home(p))}</button>`).join('') : '<span class="muted small">No common code folders found. Type one below.</span>';
+  } catch {}
+}
+
+function stepOnline() {
+  const t = T(), mode = S.tunnel.mode === 'none' ? (localStorage.getItem('db_pick') || 'named') : S.tunnel.mode;
+  const host = S.tunnel.hostname || '';
+  const statusBox = S.tunnel.mode === 'none' ? '' : t.status === 'on'
+    ? `<div class="wait ok">✓ Online at <code>${esc(t.url || '')}</code></div>`
+    : t.status === 'error' ? `<div class="note">${esc(t.error || 'Something went wrong')}. DeskBridge keeps retrying.</div>`
+    : `<div class="wait"><span class="spin" style="width:16px;height:16px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite"></span>Connecting…</div>`;
+  const named = `
+    <label class="field" for="host">Address to use</label>
+    <input type="text" id="host" value="${esc(host)}" placeholder="bridge.yourdomain.com">
+    <div class="muted small" style="margin-top:6px">Any subdomain of a domain you manage on Cloudflare. DeskBridge creates it for you.</div>
+    <ul class="checks">
+      <li class="${t.cloudflared ? 'done' : ''}"><span class="ic">${t.cloudflared ? '✓' : '1'}</span><div class="t">Cloudflare's connector program<span>${t.cloudflared ? 'Ready on this computer.' : 'A small official program from Cloudflare. About 40 MB.'}</span></div>${t.cloudflared ? '' : '<button class="btn sm primary" id="cfInstall">Download</button>'}</li>
+      <li class="${t.loggedIn ? 'done' : ''}"><span class="ic">${t.loggedIn ? '✓' : '2'}</span><div class="t">Log in to Cloudflare<span>${t.loggedIn ? 'Logged in.' : 'Opens Cloudflare in your browser. Pick your domain, then come back here.'}</span></div>${t.loggedIn ? '' : `<button class="btn sm ${t.cloudflared ? 'primary' : ''}" id="cfLogin" ${t.cloudflared ? '' : 'disabled'}>Log in</button>`}</li>
+      <li class="${online() && S.tunnel.mode === 'named' ? 'done' : ''}"><span class="ic">${online() && S.tunnel.mode === 'named' ? '✓' : '3'}</span><div class="t">Connect the address<span>Points your address at this computer. Takes a few seconds.</span></div><button class="btn sm ${t.loggedIn ? 'primary' : ''}" id="cfConnect" ${t.loggedIn ? '' : 'disabled'}>${S.tunnel.mode === 'named' ? 'Reconnect' : 'Connect'}</button></li>
+    </ul>`;
+  const quick = `
+    <p class="muted" style="margin:14px 0 0">You get a free random address like <code>something.trycloudflare.com</code>. No account needed. It changes every time DeskBridge restarts, and then you need to add the connector to Claude again. Good for trying it out.</p>
+    <ul class="checks">
+      <li class="${t.cloudflared ? 'done' : ''}"><span class="ic">${t.cloudflared ? '✓' : '1'}</span><div class="t">Cloudflare's connector program<span>${t.cloudflared ? 'Ready.' : 'A small official program from Cloudflare.'}</span></div>${t.cloudflared ? '' : '<button class="btn sm primary" id="cfInstall">Download</button>'}</li>
+      <li class="${online() && S.tunnel.mode === 'quick' ? 'done' : ''}"><span class="ic">${online() && S.tunnel.mode === 'quick' ? '✓' : '2'}</span><div class="t">Start the quick address</div><button class="btn sm ${t.cloudflared ? 'primary' : ''}" id="quickOn" ${t.cloudflared ? '' : 'disabled'}>${S.tunnel.mode === 'quick' ? 'Restart' : 'Start'}</button></li>
+    </ul>`;
+  return `<h2>Put this computer online</h2>
+  <p class="why">Claude runs in the cloud, so it can't reach <code>localhost</code> on your computer. DeskBridge opens a secure Cloudflare tunnel: your computer connects out to Cloudflare, and Claude reaches it through a web address. No router or firewall changes.</p>
+  <div class="choices">
+    <button class="choice ${mode === 'named' ? 'on' : ''}" data-pick="named"><span class="badge">RECOMMENDED</span><b>Your own address</b><span class="muted small">Like bridge.yourdomain.com. Never changes. Needs a domain on Cloudflare.</span></button>
+    <button class="choice ${mode === 'quick' ? 'on' : ''}" data-pick="quick"><b>Quick test address</b><span class="muted small">Free and instant, no account. Changes on every restart.</span></button>
+  </div>
+  ${mode === 'named' ? named : quick}
+  ${statusBox}
+  ${footer(2, online() ? 'Continue' : 'Skip for now', online())}`;
+}
+
+const APP_HELP = {
+  claude: ['Claude', ['Open <b>claude.ai</b> (or the Claude desktop app) and go to <b>Settings → Connectors</b>.', 'Click <b>Add custom connector</b>.', 'Name it <b>DeskBridge</b> and paste the address above. Click <b>Add</b>.', 'Click <b>Connect</b>. A DeskBridge sign-in page opens: enter your password and click <b>Allow</b>.', 'Done. It also works in the Claude phone app. Try: <i>"Use DeskBridge to list my recent sessions."</i>']],
+  chatgpt: ['ChatGPT', ['First switch on <b>ChatGPT</b> under Connected apps → Which apps may connect.', 'In ChatGPT open <b>Settings → Connectors</b> and turn on developer mode if asked.', 'Create a connector with the address above, using OAuth.', 'Sign in with your DeskBridge password when the page opens.']],
+  cursor: ['Cursor', ['First switch on <b>Cursor</b> under Connected apps → Which apps may connect.', 'In Cursor open <b>Settings → MCP</b> and add a new server.', 'Use the address above as the server URL.', 'Sign in with your DeskBridge password when the page opens.']],
+};
+function stepConnect() {
+  const url = S.connectorUrl, ok = online();
+  const [name, steps] = APP_HELP[appTab];
+  const signed = S.signedInApps;
+  return `<h2>Add DeskBridge to Claude</h2>
+  <p class="why">This is the address your AI app connects to. Copy it, then follow the steps for your app.</p>
+  ${ok ? `<div class="big-url"><code>${esc(url)}</code><button class="btn sm primary" data-copy="url">Copy</button></div>`
+       : `<div class="note">Your computer isn't online yet, so there's no address to add. <a href="#" data-step="3">Finish step 3 first.</a></div>`}
+  <div class="apps-tabs">${Object.entries(APP_HELP).map(([id, [n]]) => `<button class="btn sm ${appTab === id ? 'primary' : ''}" data-app-tab="${id}">${n}</button>`).join('')}</div>
+  <ol class="how">${steps.map((s) => `<li>${s}</li>`).join('')}</ol>
+  ${signed.length ? `<div class="wait ok">✓ ${esc(signed.join(', '))} connected. You're all set.</div>`
+    : ok ? `<div class="wait"><span class="spin" style="width:16px;height:16px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite"></span>Waiting for ${esc(name)} to sign in…</div>` : ''}
+  <div class="foot"><button class="btn ghost" data-step="3">Back</button><span class="spacer"></span><button class="btn ${signed.length ? 'primary' : ''}" id="finish">${signed.length ? 'Open dashboard' : 'Go to dashboard'}</button></div>`;
+}
+async function checkSignIn() {
+  if (view !== 'wizard' || step !== 4) return clearInterval(pollT);
+  const before = S.signedInApps.length;
+  S = await api('/state');
+  if (S.signedInApps.length !== before) { renderWizard(); toast('Connected'); }
+}
+
+// ---------- dashboard ----------
+function renderDash() {
+  const t = T();
+  const reach = S.tunnel.mode === 'none' ? ['Only this computer', 'Turn on in Settings'] : t.status === 'on' ? ['Online', home(t.url || '')] : t.status === 'error' ? ['Problem', t.error || ''] : ['Connecting…', ''];
+  $('#stats').innerHTML = [
+    ['Status', reach[0], reach[1]],
+    ['Connected apps', S.signedInApps.length ? S.signedInApps.join(', ') : 'None yet', S.signedInApps.length ? '' : 'Add the address to Claude'],
+    ['Shared folders', S.allowedRoots.length ? S.allowedRoots.map(home).join(', ') : 'None', ''],
+    ['Sending tasks', S.send.enabled ? 'On' : 'Off', S.send.enabled ? MODES[S.send.permissionMode][0] : 'Read only'],
+  ].map(([k, v, s]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+  $('#connectCard').classList.toggle('hidden', !online());
+  $('#dashUrl').textContent = S.connectorUrl;
+  renderSettings();
+}
+
+const MODES = {
+  plan: ['Only look', 'Tasks can read and answer, but change nothing.'],
+  acceptEdits: ['Edit files', 'Tasks may edit files in the session folder. Commands need approval, so most are skipped.'],
+  auto: ['Edit and run safe commands', 'Tasks may edit files and run commands; Claude Code blocks risky ones.'],
+  bypassPermissions: ['Anything', 'No checks at all. Only if you fully trust every connected app.'],
+};
+function renderSettings() {
+  const t = T();
+  $('#setTunnel').innerHTML = S.tunnel.mode === 'none' ? 'Off. Only apps on this computer can connect.' : S.tunnel.mode === 'quick' ? `Quick address${t.url ? ': <code>' + esc(t.url) + '</code>' : ''}. Changes on restart.` : `Your address: <code>${esc(S.tunnel.hostname || '')}</code> · ${esc(t.status === 'on' ? 'online' : t.status)}`;
+  $('#setFolders').innerHTML = `<div class="chips">${S.allowedRoots.length ? S.allowedRoots.map((r) => `<span class="chip on">${esc(home(r))}<span class="x" data-rm="${esc(r)}" role="button" title="Remove">×</span></span>`).join('') : '<span class="muted">None yet.</span>'}</div>`;
+  $('#sendOn').checked = S.send.enabled;
+  $('#mode').value = S.send.permissionMode;
+  $('#mode').disabled = !S.send.enabled;
+  $('#modeHelp').textContent = MODES[S.send.permissionMode][1];
+  $('#agents').innerHTML = S.agents.map((a) => `<div class="setting"><div><b>${esc(a.label)} ${a.experimental ? '<span class="tag">beta</span>' : ''}</b><div class="meta">${a.installed ? 'Installed on this computer' : 'Not installed'}${a.canResume ? '' : ' · tasks start a new session'}</div></div><label class="switch"><input type="checkbox" data-agent="${esc(a.id)}" ${a.enabled ? 'checked' : ''}><span></span></label></div>`).join('');
+  $('#appsList').innerHTML = S.apps.map((a) => `<div class="setting"><div><b>${esc(a.label)}</b><div class="meta">${esc(a.note || '')}</div></div><label class="switch"><input type="checkbox" data-app="${esc(a.id)}" ${a.enabled ? 'checked' : ''}><span></span></label></div>`).join('');
+}
+
+const TOOL_WORDS = { search_sessions: 'searched sessions', get_session_context: 'read a session', list_sessions: 'listed sessions', send_to_session: 'sent a task', get_job: 'checked a task', cancel_job: 'cancelled a task', read_file: 'read a file', list_dir: 'listed a folder', git_log: 'checked git', list_agents: 'looked around' };
+function activityItem(e) {
+  const who = e.clientName || 'An app';
+  return `<div class="item"><div class="avatar">${esc(who[0])}</div><div class="main"><b>${esc(who)} ${esc(TOOL_WORDS[e.tool] || e.tool)}</b><div class="meta">${esc(e.error || e.summary || '')}</div></div>${e.ok ? '' : '<span class="pill bad">failed</span>'}<span class="when">${esc(ago(e.ts))}</span></div>`;
+}
 function renderActivity(list) {
-  $('#activity').innerHTML = list.length ? list.map(activityRow).join('') : '<tr><td colspan="5" class="empty">Nothing yet. Connect an AI app and ask it something about this computer.</td></tr>';
+  $('#activity').innerHTML = list.length ? list.map(activityItem).join('') : `<div class="empty"><b>Nothing yet</b>Ask Claude something like "Use DeskBridge to list my recent sessions" and it shows up here.</div>`;
 }
-function activityRow(e) {
-  return `<tr><td class="muted">${esc(time(e.ts))}</td><td>${esc(e.clientName || 'Unknown')}</td><td class="mono">${esc(e.tool)}</td><td>${esc(e.error || e.summary || '')}</td><td>${e.ok ? '<span class="pill ok">ok</span>' : '<span class="pill bad">error</span>'}</td></tr>`;
-}
-
 function renderJobs(list) {
-  $('#jobs').innerHTML = list.length ? list.map((j) => `<div class="toggle" style="display:block"><div class="row"><span class="tag">${esc(j.agent || 'claude-code')}</span><b style="flex:1">${esc(j.message.slice(0, 140))}</b><span class="pill ${j.status === 'done' ? 'ok' : j.status === 'running' ? '' : 'bad'}">${esc(j.status)}</span>${j.status === 'running' ? `<button data-cancel="${esc(j.jobId)}">Cancel</button>` : ''}</div><div class="muted">${esc(j.clientName || '')} · ${esc(ago(j.startedAt))} · <span class="mono">${esc(j.cwd)}</span>${j.costUsd ? ' · $' + j.costUsd.toFixed(2) : ''}</div>${j.result || j.error ? `<div class="result">${esc(j.error || j.result)}</div>` : ''}</div>`).join('') : '<div class="empty">No tasks yet.</div>';
+  $('#jobs').innerHTML = list.length ? list.map((j) => `<div class="item"><div class="main"><b>${esc(j.message.slice(0, 160))}</b><div class="meta">${esc(j.clientName || 'An app')} · <span class="tag">${esc(j.agent || 'claude-code')}</span> · ${esc(home(j.cwd))}${j.costUsd ? ' · $' + j.costUsd.toFixed(2) : ''}</div>${j.result || j.error ? `<div class="result">${esc(j.error || j.result)}</div>` : ''}</div><span class="pill ${j.status === 'done' ? 'ok' : j.status === 'running' ? '' : 'bad'}">${esc(j.status.replace('_', ' '))}</span>${j.status === 'running' ? `<button class="btn sm" data-cancel="${esc(j.jobId)}">Stop</button>` : ''}<span class="when">${esc(ago(j.startedAt))}</span></div>`).join('') : `<div class="empty"><b>No tasks yet</b>${S.send.enabled ? 'Ask Claude to send a task to one of your sessions.' : 'Turn on "Sending tasks" in Settings to let AI apps send work to your sessions.'}</div>`;
 }
-
 async function loadClients() {
   const list = await api('/clients');
-  $('#clients').innerHTML = list.length ? list.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${c.signedIn ? '<span class="pill ok">yes</span>' : '<span class="muted">no</span>'}</td><td>${esc(ago(c.lastSeen))}</td><td class="muted">${esc(ago(c.registeredAt))}</td><td><button class="danger" data-revoke="${esc(c.clientId)}">Sign out</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No app has signed in yet.</td></tr>';
+  $('#clients').innerHTML = list.length ? list.map((c) => `<div class="item"><div class="avatar">${esc(c.name[0])}</div><div class="main"><b>${esc(c.name)}</b><div class="meta">${c.signedIn ? 'Signed in' : 'Signed out'} · last used ${esc(ago(c.lastSeen))}</div></div><button class="btn sm danger" data-revoke="${esc(c.clientId)}">Sign out</button></div>`).join('') : `<div class="empty"><b>No apps yet</b>Add your connector address to Claude to connect it.</div>`;
 }
-
 async function loadSessions(q = '') {
-  $('#sessions').innerHTML = '<tr><td colspan="4" class="empty">Loading…</td></tr>';
+  $('#sessions').innerHTML = '<div class="empty">Loading…</div>';
   const list = await api('/sessions?q=' + encodeURIComponent(q));
-  $('#sessions').innerHTML = list.length ? list.map((s) => `<tr><td><span class="tag">${esc(s.agent)}</span></td><td><b>${esc(s.title || s.firstPrompt || s.sessionId)}</b><div class="muted mono">${esc(s.sessionId)}</div>${s.snippet ? `<div class="muted">${esc(s.snippet)}</div>` : ''}</td><td class="mono">${esc(s.cwd || '')}</td><td class="muted">${esc(ago(s.lastActive))}</td></tr>`).join('') : `<tr><td colspan="4" class="empty">${q ? 'No session mentions that.' : 'No sessions in the shared folders yet.'}</td></tr>`;
+  $('#sessions').innerHTML = list.length ? list.map((s) => `<div class="item"><span class="tag">${esc(s.agent)}</span><div class="main"><b>${esc(s.title || s.firstPrompt || s.sessionId)}</b><div class="meta">${esc(home(s.cwd))}</div>${s.snippet ? `<div class="meta" style="white-space:normal">${esc(s.snippet)}</div>` : ''}</div><span class="when">${esc(ago(s.lastActive))}</span></div>`).join('') : `<div class="empty"><b>${q ? 'No match' : 'No sessions yet'}</b>${q ? 'No session mentions that. Try other words.' : 'Sessions in your shared folders show up here.'}</div>`;
 }
-
-function show(tab) {
+function showTab(tab) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
-  if (tab === 'apps') act(loadClients)();
-  if (tab === 'sessions' && !$('#sessions').children.length) act(loadSessions)();
-  if (tab === 'jobs') act(async () => renderJobs(await api('/jobs')))();
+  if (tab === 'apps') loadClients().catch((e) => toast(e.message));
+  if (tab === 'sessions' && !$('#sessions').children.length) loadSessions().catch((e) => toast(e.message));
+  if (tab === 'jobs') api('/jobs').then(renderJobs).catch((e) => toast(e.message));
 }
 
-const settings = (patch) => act(async () => { renderState(await api('/settings', patch)); toast('Saved'); })();
+const save = async (patch, msg = 'Saved') => { S = await api('/settings', patch); render(); toast(msg); };
+async function addFolder(path) { const c = await api('/folders/check', { path }); if (!c.exists) throw new Error('Folder not found: ' + c.path); if (c.isHome && !confirm('Share your whole home folder? That exposes far more than most people want.')) return; await save({ allowedRoots: [...S.allowedRoots, c.path] }, 'Folder added'); }
 
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); }
-  if (b.dataset.go) show(b.dataset.go);
-  if (b.dataset.rm) settings({ allowedRoots: S.allowedRoots.filter((r) => r !== b.dataset.rm) });
-  if (b.dataset.revoke) act(async () => { await api(`/clients/${b.dataset.revoke}/revoke`, {}); toast('Signed out'); loadClients(); })();
-  if (b.dataset.cancel) act(async () => { await api(`/jobs/${b.dataset.cancel}/cancel`, {}); })();
+// ---------- events ----------
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],button');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.step) { e.preventDefault(); return next(+d.step); }
+  if (d.next) { if (+d.next > 4) return goDash(); return next(+d.next); }
+  if (d.gotoStep) { view = 'wizard'; return next(+d.gotoStep); }
+  if (d.tab) return showTab(d.tab);
+  if (d.rm) return save({ allowedRoots: S.allowedRoots.filter((r) => r !== d.rm) }, 'Folder removed').catch((x) => toast(x.message));
+  if (d.add) return busy(el, () => addFolder(d.add));
+  if (d.pick) { localStorage.setItem('db_pick', d.pick); if (S.tunnel.mode !== 'none' && S.tunnel.mode !== d.pick) S.tunnel.mode = 'none'; return renderWizard(); }
+  if (d.appTab) { appTab = d.appTab; return renderWizard(); }
+  if (d.copy) return navigator.clipboard.writeText(S.connectorUrl).then(() => toast('Copied. Paste it into Claude.'));
+  if (d.revoke) return busy(el, async () => { await api(`/clients/${d.revoke}/revoke`, {}); toast('Signed out'); await loadClients(); await refresh(); });
+  if (d.cancel) return busy(el, () => api(`/jobs/${d.cancel}/cancel`, {}));
+  switch (el.id) {
+    case 'pwSave': return busy(el, async () => {
+      const a = $('#pw1').value, b = $('#pw2').value;
+      if (a.length < 12) throw new Error('Use at least 12 characters.');
+      if (a !== b) throw new Error("The two passwords don't match.");
+      const r = await api('/password', { password: a }); await refresh(); toast(r.revoked ? 'Password changed. Apps must sign in again.' : 'Password saved'); next(2);
+    });
+    case 'folderAdd': return busy(el, () => addFolder($('#folderIn').value));
+    case 'setFolderAdd': return busy(el, async () => { await addFolder($('#setFolderIn').value); $('#setFolderIn').value = ''; });
+    case 'cfInstall': return busy(el, async () => { toast('Downloading from Cloudflare…'); await api('/tunnel/install', {}); await refresh(); toast('Ready'); });
+    case 'cfLogin': return busy(el, async () => { toast('Finish the login in the browser tab that opened, then come back.'); await api('/tunnel/login', {}); await refresh(); toast('Logged in to Cloudflare'); });
+    case 'cfConnect': return busy(el, async () => { const h = $('#host').value.trim(); if (!h) throw new Error('Type the address first, e.g. bridge.yourdomain.com'); S = await api('/tunnel/setup', { hostname: h }); render(); toast('Address connected. Coming online…'); });
+    case 'quickOn': return busy(el, async () => { S = await api('/tunnel', { mode: 'quick' }); render(); toast('Starting…'); });
+    case 'finish': return goDash();
+    case 'toSetup': view = 'wizard'; step = done().findIndex((x) => !x) + 1 || 1; return render();
+    case 'toDash': return goDash();
+    case 'search': return loadSessions($('#q').value).catch((x) => toast(x.message));
+    case 'revokeAll': if (!confirm('Sign every connected app out?')) return; return busy(el, async () => { const r = await api('/revoke-all', {}); toast(`${r.revoked} sign-ins removed`); await loadClients(); await refresh(); });
+    case 'setPwSave': return busy(el, async () => { const r = await api('/password', { password: $('#setPw').value }); $('#setPw').value = ''; await refresh(); toast(r.revoked ? 'Password changed. Apps must sign in again.' : 'Password saved'); });
+  }
 });
+function goDash() { localStorage.setItem('db_dash', '1'); view = 'dash'; clearInterval(pollT); if (location.hash.startsWith('#setup')) history.replaceState(null, '', location.pathname); render(); window.scrollTo({ top: 0 }); }
 document.addEventListener('change', (e) => {
-  const i = e.target;
-  if (i.dataset.app) settings({ apps: { ...Object.fromEntries(S.apps.map((a) => [a.id, a.enabled])), [i.dataset.app]: i.checked } });
-  if (i.dataset.agent) settings({ agents: { [i.dataset.agent]: { enabled: i.checked } } });
-  if (i.id === 'sendOn') settings({ send: { enabled: i.checked } });
-  if (i.id === 'mode') settings({ send: { permissionMode: i.value } });
-  if (i.id === 'tmode') { $('#named').classList.toggle('hidden', i.value !== 'named'); if (i.value !== 'named' || S.tunnel.hostname) act(async () => { renderState(await api('/tunnel', { mode: i.value })); toast('Saved'); })(); }
+  const i = e.target, d = i.dataset;
+  const run = (p) => p.catch((x) => { toast(x.message); render(); });
+  if (d.app) run(save({ apps: { ...Object.fromEntries(S.apps.map((a) => [a.id, a.enabled])), [d.app]: i.checked } }));
+  if (d.agent) run(save({ agents: { [d.agent]: { enabled: i.checked } } }));
+  if (i.id === 'sendOn') run(save({ send: { enabled: i.checked } }, i.checked ? 'Sending tasks is on' : 'Sending tasks is off'));
+  if (i.id === 'mode') run(save({ send: { permissionMode: i.value } }));
 });
-$('#copy').onclick = () => navigator.clipboard.writeText(S.connectorUrl).then(() => toast('Copied'));
-$('#savePw').onclick = act(async () => { const r = await api('/password', { password: $('#pw').value }); $('#pw').value = ''; toast(r.revoked ? `Saved. ${r.revoked} sign-ins revoked.` : 'Password saved'); renderState(await api('/state')); });
-$('#addRoot').onclick = act(async () => { const c = await api('/folders/check', { path: $('#root').value }); if (!c.exists) throw new Error('Folder not found: ' + c.path); if (c.isHome && !confirm('Share your whole home folder? This exposes far more than most people want.')) return; $('#root').value = ''; settings({ allowedRoots: [...S.allowedRoots, c.path] }); });
-$('#revokeAll').onclick = act(async () => { if (!confirm('Sign every AI app out?')) return; const r = await api('/revoke-all', {}); toast(`${r.revoked} sign-ins revoked`); loadClients(); });
-$('#search').onclick = act(() => loadSessions($('#q').value));
-$('#q').onkeydown = (e) => { if (e.key === 'Enter') act(() => loadSessions($('#q').value))(); };
-$('#cfInstall').onclick = act(async () => { toast('Downloading cloudflared…'); await api('/tunnel/install', {}); renderState(await api('/state')); toast('cloudflared ready'); });
-$('#cfLogin').onclick = act(async () => { toast('Finish the login in the browser tab that opened'); await api('/tunnel/login', {}); renderState(await api('/state')); toast('Logged in to Cloudflare'); });
-$('#setupHost').onclick = act(async () => { toast('Setting up the tunnel…'); renderState(await api('/tunnel/setup', { hostname: $('#host').value })); toast('Domain connected'); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave' };
+  const id = map[e.target.id]; if (id) $('#' + id)?.click();
+});
 
 (async () => {
   try {
-    renderState(await api('/state'));
+    await refresh();
+    step = Math.max(1, done().findIndex((x) => !x) + 1);
+    const m = /^#setup-(\d)$/.exec(location.hash); if (m) step = +m[1];
+    render();
     renderActivity(await api('/activity?n=100'));
     const h = location.hash.slice(1);
-    if (h) show(h);
-  } catch (e) { document.body.innerHTML = '<main><div class="card">' + esc(e.message) + '</div></main>'; return; }
+    if (h && h !== 'setup' && view === 'dash') showTab(h);
+  } catch (e) { document.querySelector('main').innerHTML = '<div class="card">' + esc(e.message) + '</div>'; return; }
   const ev = new EventSource('/api/events');
-  ev.addEventListener('activity', (m) => { const e = JSON.parse(m.data); const tb = $('#activity'); if (tb.querySelector('.empty')) tb.innerHTML = ''; tb.insertAdjacentHTML('afterbegin', activityRow(e)); });
-  ev.addEventListener('job', () => { if (!$('[data-panel=jobs]').classList.contains('hidden')) act(async () => renderJobs(await api('/jobs')))(); });
-  ev.addEventListener('tunnel', act(async () => renderState(await api('/state'))));
+  ev.addEventListener('activity', (m) => { const list = $('#activity'); if (list.querySelector('.empty')) list.innerHTML = ''; list.insertAdjacentHTML('afterbegin', activityItem(JSON.parse(m.data))); });
+  ev.addEventListener('job', () => { if (!$('[data-panel=jobs]').classList.contains('hidden')) api('/jobs').then(renderJobs); });
+  ev.addEventListener('tunnel', () => refresh().catch(() => {}));
 })();
 </script>
 </body>
