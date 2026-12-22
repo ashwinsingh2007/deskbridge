@@ -38,6 +38,8 @@ export class Runtime {
     this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;
     this.tunnel.on('url', (url: string) => this.setPublicUrl(url));
     this.build();
+    // Pick up jobs that kept running while DeskBridge restarted.
+    this.jobs.resumeOrphans((agent) => this.deps.sessions.adapters.find((a) => a.id === agent));
   }
 
   private build(): void {

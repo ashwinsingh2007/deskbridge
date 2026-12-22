@@ -36,6 +36,7 @@ export function install(): string {
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(process.env.PATH ?? '')}</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>AbandonProcessGroup</key><true/>
   <key>StandardOutPath</key><string>${xml(join(logDir, 'server.log'))}</string>
   <key>StandardErrorPath</key><string>${xml(join(logDir, 'server.log'))}</string>
 </dict></plist>
@@ -65,6 +66,8 @@ After=network-online.target
 ExecStart="${node}" "${script}" start --no-open
 Restart=always
 RestartSec=5
+# Jobs run in their own process groups; let them finish if the server restarts.
+KillMode=process
 Environment=PATH=${process.env.PATH ?? ''}
 
 [Install]

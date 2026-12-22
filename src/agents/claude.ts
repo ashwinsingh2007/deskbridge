@@ -50,6 +50,10 @@ export function claudeMessage(rec: Rec, maxChars = Infinity): SessionMessage | n
   return msg;
 }
 
+/** Told to every headless job, so a job never takes down the server that is running it. */
+export const JOB_NOTE =
+  'You are running as a DeskBridge background job. Do not stop, restart or reinstall the DeskBridge server (for example `launchctl kickstart dev.deskbridge`, `deskbridge install`, `systemctl --user restart deskbridge`, or killing `dist/cli.js start`); if a restart is needed, say so in your reply instead.';
+
 const CLAUDE_MODES: Record<SendRequest['permissionMode'], string> = {
   plan: 'plan',
   acceptEdits: 'acceptEdits',
@@ -145,7 +149,7 @@ export class ClaudeCodeAdapter implements AgentAdapter {
   }
 
   command(req: SendRequest): SendCommand {
-    const args = ['-p', '--output-format', 'json', '--permission-mode', CLAUDE_MODES[req.permissionMode]];
+    const args = ['-p', '--output-format', 'json', '--permission-mode', CLAUDE_MODES[req.permissionMode], '--append-system-prompt', JOB_NOTE];
     if (req.allowedTools.length) args.push('--allowedTools', ...req.allowedTools);
     if (req.maxBudgetUsd) args.push('--max-budget-usd', String(req.maxBudgetUsd));
     if (req.resumeSessionId) {

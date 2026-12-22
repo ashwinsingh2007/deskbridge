@@ -18,6 +18,7 @@ echo "$@" > "${argsLog}"
 msg=$(cat)
 case "$msg" in
   sleep*) sleep 30 ;;
+  nap*) sleep 2 ;;
   fail*) echo '{"is_error":true,"result":"boom","session_id":"s-err"}'; exit 1 ;;
 esac
 printf '{"result":"echo: %s","session_id":"new-session","total_cost_usd":0.01,"num_turns":1,"is_error":false}' "$msg"
@@ -86,6 +87,20 @@ describe('JobRunner', () => {
     const done = await settle(r, r.start({ adapter: claude(), cwd: tmp, message: 'sleep', fork: false }).jobId);
     expect(done.status).toBe('timed_out');
   });
+
+  it('survives a DeskBridge restart: a new runner picks the job up and records its result', async () => {
+    const first = runner();
+    const job = first.start({ adapter: claude(), cwd: tmp, message: 'nap then answer', fork: false });
+    expect(first.get(job.jobId)!.pid).toBeGreaterThan(0);
+    // A restarted server: new runner over the same folder, no handle on the child process.
+    const second = runner();
+    second.resumeOrphans((agent) => (agent === 'claude-code' ? claude() : undefined));
+    expect(second.running()).toBe(1);
+    let done: Job | undefined;
+    for (let i = 0; i < 60 && (done = second.get(job.jobId))!.status === 'running'; i++) await new Promise((r) => setTimeout(r, 200));
+    expect(done!.status).toBe('done');
+    expect(done!.result).toBe('echo: nap then answer');
+  }, 20_000);
 
   it('reports a missing claude binary', async () => {
     const r = runner();

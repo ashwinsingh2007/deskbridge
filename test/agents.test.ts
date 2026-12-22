@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { CodexAdapter } from '../src/agents/codex.js';
 import { GeminiAdapter } from '../src/agents/gemini.js';
-import { ClaudeCodeAdapter } from '../src/agents/claude.js';
+import { ClaudeCodeAdapter, JOB_NOTE } from '../src/agents/claude.js';
 import { redirectAllowed, appForRedirect } from '../src/apps.js';
 import { terms } from '../src/search.js';
 
@@ -92,7 +92,7 @@ describe('Gemini adapter', () => {
 describe('Claude Code adapter', () => {
   it('maps permission modes and budget', () => {
     const c = new ClaudeCodeAdapter('claude', tmp).command({ message: 'x', fork: false, permissionMode: 'auto', allowedTools: [], maxBudgetUsd: 2 });
-    expect(c.args).toEqual(['-p', '--output-format', 'json', '--permission-mode', 'auto', '--max-budget-usd', '2']);
+    expect(c.args).toEqual(['-p', '--output-format', 'json', '--permission-mode', 'auto', '--append-system-prompt', JOB_NOTE, '--max-budget-usd', '2']);
   });
 });
 
