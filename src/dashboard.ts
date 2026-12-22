@@ -110,9 +110,11 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     wrap(async (req) => {
       const q = String(req.query.q ?? '').trim();
       const agent = req.query.agent ? String(req.query.agent) : undefined;
-      if (!q) return rt.deps.sessions.list({ agent, limit: 30 });
+      const open = new Set((rt.deps.live?.list() ?? []).map((l) => l.sessionId));
+      const mark = <T extends { agent: string; sessionId: string }>(x: T) => ({ ...x, live: x.agent === 'claude-code' && open.has(x.sessionId) });
+      if (!q) return rt.deps.sessions.list({ agent, limit: 30 }).map(mark);
       await rt.deps.search.refresh(8000);
-      return rt.deps.search.search(q, { agent, limit: 20 });
+      return rt.deps.search.search(q, { agent, limit: 20 }).map(mark);
     }),
   );
 

@@ -68,6 +68,21 @@ Each app opens your DeskBridge sign-in page once. Enter the password and you're 
 | --- | --- | --- |
 | ![Live activity](docs/images/dashboard-activity.png) | ![Sessions](docs/images/dashboard-sessions.png) | ![Apps](docs/images/dashboard-apps.png) |
 
+## Live sessions: `deskbridge claude`
+
+Start Claude Code through DeskBridge, with any flags you normally use:
+
+```sh
+deskbridge claude
+deskbridge claude --dangerously-skip-permissions --chrome
+```
+
+You get the normal Claude Code screen. The difference: when you ask from your phone to send something to this session, the message appears in this terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. `list_sessions` marks these sessions `live: true`, and the dashboard shows a "live" badge.
+
+Sessions started with plain `claude` still work: a task sent to them runs in a background copy instead (or, if you set `"crossSessionInbound": "accept"` in your Claude Code settings, it arrives live too). `deskbridge claude` turns that on for its own session only and leaves your settings alone.
+
+This uses Claude Code's own inbox for sessions (a local socket on macOS and Linux, a named pipe on Windows) and the per-session token Claude Code keeps in `~/.claude/sessions`. A message can't answer a permission prompt or dialog in the terminal; if the session is waiting on one, DeskBridge says so. Tested on macOS.
+
 ## Tools
 
 | Tool | What it does |

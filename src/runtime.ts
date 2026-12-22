@@ -9,6 +9,7 @@ import { JobRunner } from './jobs.js';
 import { AcpManager, DEFAULT_ACP_COMMANDS, type AcpAgentSpec } from './acp.js';
 import { buildAgents, type AgentInfo } from './agents/index.js';
 import { buildMcpApp } from './server.js';
+import { LiveRegistry } from './live.js';
 import { TunnelManager } from './tunnel.js';
 import type { ToolDeps } from './tools.js';
 
@@ -73,6 +74,7 @@ export class Runtime {
       audit: this.audit,
       jobs: this.jobs,
       acp: this.acp,
+      live: new LiveRegistry(this.cfg.dataDir),
       clientName: (id) => this.provider.clientName(id),
     };
     this.mcp = buildMcpApp(this.publicUrl, this.provider, this.deps);

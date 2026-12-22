@@ -10,6 +10,7 @@ import type { SessionStore } from './sessions.js';
 import type { SearchIndex } from './search.js';
 import type { AuditLog } from './audit.js';
 import type { JobRunner, Job } from './jobs.js';
+import { type LiveRegistry, waitForReply } from './live.js';
 import type { AcpManager } from './acp.js';
 import { registerRunTools } from './run-tools.js';
 
@@ -41,6 +42,7 @@ export interface ToolDeps {
   audit: AuditLog;
   jobs?: JobRunner;
   acp?: AcpManager;
+  live?: LiveRegistry;
   clientName: (clientId?: string) => string | undefined;
 }
 
@@ -191,6 +193,35 @@ export function serverInstructions(deps: ToolDeps): string {
   ].join('\n');
 }
 
+/** Deliver a message into a Claude Code session that is open in a terminal, and read back its reply. */
+async function sendLive(deps: ToolDeps, sessionId: string, message: string, waitSeconds: number, clientName?: string) {
+  const live = deps.live!;
+  const s = live.find(sessionId);
+  if (!s) return undefined;
+  const { file, summary } = deps.sessions.find(sessionId, 'claude-code'); // also enforces shared folders
+  const label = summary.title ?? summary.firstPrompt ?? sessionId;
+  if (s.waitingFor) {
+    throw new Error(`The session "${label}" is open but waiting for someone at the terminal (${s.waitingFor}). Answer it there first.`);
+  }
+  const accepted = live.accepts(s);
+  const since = Date.now();
+  void clientName;
+  const r = await live.post(s, message);
+  if (r !== 'sent') return undefined; // gone between the check and the send: fall back to a background job
+  if (!accepted) {
+    return {
+      text: `Sent into the open terminal session "${label}". It was not started with "deskbridge claude", so the terminal asks to approve the message before Claude Code reads it. Nobody may be there to approve it; to skip this, restart that session with "deskbridge claude".`,
+      summary: `live: "${message.slice(0, 50)}" → waiting for approval in terminal`,
+    };
+  }
+  const reply = await waitForReply(file, since, waitSeconds, () => live.find(sessionId)?.status);
+  const steps = reply.tools.length ? `\nTools used so far: ${[...new Set(reply.tools)].join(', ')}` : '';
+  return {
+    text: `Delivered live into the terminal session "${label}" (pid ${s.pid}); it shows there as a new message.${reply.finished ? ' It has finished.' : ' It is still working: call get_session_context with this sessionId later to read the rest.'}${steps}\n${DATA_NOTE}\n${reply.text || '(no reply text yet)'}`,
+    summary: `live into "${label.slice(0, 40)}": "${message.slice(0, 40)}" → ${reply.finished ? 'done' : 'working'}`,
+  };
+}
+
 export function registerTools(server: McpServer, deps: ToolDeps): void {
   const ro = { readOnlyHint: true, openWorldHint: false };
   const agentIds = deps.sessions.adapters.map((a) => a.id);
@@ -231,7 +262,11 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       annotations: ro,
     },
     audited(deps, 'list_sessions', async ({ agent, project, limit }: { agent?: string; project?: string; limit?: number }) => {
-      const list = deps.sessions.list({ agent, project, limit });
+      const open = new Map((deps.live?.list() ?? []).map((l) => [l.sessionId, l]));
+      const list = deps.sessions.list({ agent, project, limit }).map((x) => {
+        const l = x.agent === 'claude-code' ? open.get(x.sessionId) : undefined;
+        return l ? { ...x, live: true, liveStatus: l.waitingFor ? `waiting: ${l.waitingFor}` : l.status, takesMessages: deps.live!.accepts(l) } : x;
+      });
       return {
         text: list.length ? JSON.stringify(list, null, 2) : 'No sessions found in the shared folders.',
         summary: `${list.length} sessions${project ? ` matching "${project}"` : ''}`,
@@ -355,7 +390,7 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
     {
       title: 'Send a task to a local AI session',
       description:
-        'Run a message in a local AI tool (Claude Code, Codex, Gemini CLI) on this computer, as a background job, and get its reply. Give sessionId (from list_sessions or search_sessions) to continue that session, or path (+ agent) to start a new one in a folder. A session that is open right now is forked, so the copy in the terminal is not written into. Waits up to waitSeconds; if still running, returns a jobId for get_job.',
+        'Send a message to a local AI tool (Claude Code, Codex, Gemini CLI) on this computer and get its reply. Give sessionId (from list_sessions or search_sessions) to continue that session, or path (+ agent) to start a new one in a folder. If the Claude Code session is open in a terminal (list_sessions shows live: true), the message goes straight into that terminal, shown live, and the reply comes back here. Otherwise it runs as a background job (a session open without DeskBridge is forked). Waits up to waitSeconds; long work returns a jobId for get_job, or for a live session, check again with get_session_context.',
       inputSchema: {
         message: z.string().min(1).max(20000).describe('What the local AI should do or answer'),
         sessionId: z.string().optional().describe('Session to continue'),
@@ -363,13 +398,20 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
         path: z.string().optional().describe('Folder for a new session, when no sessionId is given'),
         fork: z.enum(['auto', 'always', 'never']).optional().describe('auto (default): fork only when the session is open right now'),
         waitSeconds: z.number().int().min(0).max(50).optional().describe('How long to wait for a quick reply, default 20'),
+        delivery: z.enum(['auto', 'live', 'background']).optional().describe('auto (default): into the open terminal session when there is one, else a background job'),
       },
       annotations: changing,
     },
     audited(
       deps,
       'send_to_session',
-      async (a: { message: string; sessionId?: string; agent?: string; path?: string; fork?: 'auto' | 'always' | 'never'; waitSeconds?: number }, ctx) => {
+      async (a: { message: string; sessionId?: string; agent?: string; path?: string; fork?: 'auto' | 'always' | 'never'; waitSeconds?: number; delivery?: 'auto' | 'live' | 'background' }, ctx) => {
+        // A Claude Code session open in a terminal: post into it, so the work shows there live.
+        if (a.sessionId && deps.live && a.delivery !== 'background' && (!a.agent || a.agent === 'claude-code')) {
+          const liveOut = await sendLive(deps, a.sessionId, a.message, a.waitSeconds ?? 20, ctx.clientName);
+          if (liveOut) return liveOut;
+          if (a.delivery === 'live') throw new Error('That session is not open in a terminal right now, so it cannot take a live message. Leave delivery out to run it in the background.');
+        }
         let cwd: string;
         let fork = false;
         let note = '';

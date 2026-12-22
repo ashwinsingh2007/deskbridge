@@ -15,6 +15,8 @@ import { TunnelManager } from './tunnel.js';
 import { install, uninstall } from './service.js';
 import { VERSION } from './version.js';
 import { runCommand, watchCommand, approvalsCommand } from './watch.js';
+import { LiveRegistry } from './live.js';
+import { findBin } from './agents/index.js';
 
 const HELP = `DeskBridge ${VERSION}: bridge any AI to the computers on your desk.
 
@@ -29,6 +31,8 @@ Usage: deskbridge [command]
   tunnel quick     Use a free trycloudflare.com address (changes on restart)
   set-password     Set the password AI apps sign in with
   revoke-all       Sign every AI app out
+  claude [flags]   Start Claude Code as usual (any claude flags), connected to DeskBridge:
+                   messages from your phone appear in this terminal live
   run <agent> <task>  Run a local AI agent live over ACP (--cwd folder, --session id)
   watch [runId]    Follow a live run in this terminal and answer its approvals
   approvals        List permission requests waiting for an answer
@@ -121,6 +125,42 @@ async function tunnel(arg?: string) {
   console.log(`Tunnel ready: https://${arg}/mcp\nRestart DeskBridge (or run "deskbridge start") to use it.`);
 }
 
+/**
+ * `deskbridge claude [flags]`: run the real Claude Code with the user's own flags, and let
+ * this one session accept messages that DeskBridge posts into it. Nothing else changes:
+ * same screen, same keys; the global Claude Code settings are left alone.
+ */
+async function claudeCommand(args: string[]): Promise<void> {
+  const bin = findBin('claude');
+  if (!bin) throw new Error('Claude Code is not installed (the "claude" command was not found).');
+  const cfg = loadConfig();
+  const ownSettings = args.some((a) => a === '--settings' || a.startsWith('--settings='));
+  const extra = ownSettings ? [] : ['--settings', JSON.stringify({ crossSessionInbound: 'accept' })];
+  if (ownSettings) {
+    console.error('deskbridge: you passed --settings, so add "crossSessionInbound": "accept" to it yourself for phone messages to arrive without a prompt.');
+  }
+  // A shell inside another Claude session carries that session's inbox; this one gets its own.
+  const env = { ...process.env };
+  delete env.CLAUDE_CODE_MESSAGING_SOCKET;
+  delete env.CLAUDE_CODE_MESSAGING_TOKEN;
+  const child = spawn(bin, [...args, ...extra], { stdio: 'inherit', env, shell: process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin) });
+  const live = new LiveRegistry(cfg.dataDir);
+  if (child.pid) live.mark(child.pid, { startedAt: new Date().toISOString(), cwd: process.cwd(), args });
+  // The terminal sends Ctrl+C to Claude Code itself; DeskBridge just waits for it to end.
+  for (const sig of ['SIGINT', 'SIGQUIT'] as const) process.on(sig, () => {});
+  // Closing the window or a kill: pass it on, so Claude Code ends cleanly and the marker goes.
+  for (const sig of ['SIGTERM', 'SIGHUP'] as const) process.on(sig, () => child.kill(sig));
+  const code = await new Promise<number>((resolve) => {
+    child.on('exit', (c, signal) => resolve(c ?? (signal ? 1 : 0)));
+    child.on('error', (e) => {
+      console.error(e.message);
+      resolve(1);
+    });
+  });
+  if (child.pid) live.unmark(child.pid);
+  process.exit(code);
+}
+
 async function main() {
   loadDotEnv();
   const [cmd = 'start', ...rest] = process.argv.slice(2);
@@ -135,6 +175,8 @@ async function main() {
       openBrowser(link);
       return;
     }
+    case 'claude':
+      return claudeCommand(rest);
     case 'run':
       return runCommand(rest);
     case 'watch':

@@ -486,7 +486,7 @@ async function loadClients() {
 async function loadSessions(q = '') {
   $('#sessions').innerHTML = '<div class="empty">Loading…</div>';
   const list = await api('/sessions?q=' + encodeURIComponent(q));
-  $('#sessions').innerHTML = list.length ? list.map((s) => `<div class="item"><span class="tag">${esc(s.agent)}</span><div class="main"><b>${esc(s.title || s.firstPrompt || s.sessionId)}</b><div class="meta">${esc(home(s.cwd))}</div>${s.snippet ? `<div class="meta" style="white-space:normal">${esc(s.snippet)}</div>` : ''}</div><span class="when">${esc(ago(s.lastActive))}</span></div>`).join('') : `<div class="empty"><b>${q ? 'No match' : 'No sessions yet'}</b>${q ? 'No session mentions that. Try other words.' : 'Sessions in your shared folders show up here.'}</div>`;
+  $('#sessions').innerHTML = list.length ? list.map((s) => `<div class="item"><span class="tag">${esc(s.agent)}</span><div class="main"><b>${esc(s.title || s.firstPrompt || s.sessionId)}${s.live ? ' <span class="pill ok">live</span>' : ''}</b><div class="meta">${esc(home(s.cwd))}</div>${s.snippet ? `<div class="meta" style="white-space:normal">${esc(s.snippet)}</div>` : ''}</div><span class="when">${esc(ago(s.lastActive))}</span></div>`).join('') : `<div class="empty"><b>${q ? 'No match' : 'No sessions yet'}</b>${q ? 'No session mentions that. Try other words.' : 'Sessions in your shared folders show up here.'}</div>`;
 }
 function showTab(tab) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
