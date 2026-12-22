@@ -93,6 +93,23 @@ Each app opens your DeskBridge sign-in page once. Enter the password and you're 
 
 If a session was written to in the last two minutes, a task runs in a fork of it, so a session open in your terminal is never written into. Each tool can be turned off in the dashboard. Adding another tool means writing one adapter in `src/agents/`.
 
+## Live runs and approvals (beta)
+
+`send_to_session` runs a task headless and hands back the result at the end. Live runs show every step as it happens and stop for your approval before risky steps. DeskBridge starts the agent as an [Agent Client Protocol](https://agentclientprotocol.com) (ACP) client: Gemini CLI speaks ACP itself (`gemini --experimental-acp`), and Claude Code and Codex go through their ACP adapters (`npx @agentclientprotocol/claude-agent-acp`, `npx @zed-industries/codex-acp`).
+
+From your phone, ask Claude to run a task: it calls `run_agent`. When the agent wants to edit a file or run a command, the run pauses and Claude asks you. Say "allow", "always allow" or "deny" and Claude calls `answer_approval`; the answer goes straight back to the agent. `get_run`, `list_approvals` and `cancel_run` follow along.
+
+In your own terminal, on any OS:
+
+```sh
+deskbridge run claude-code "add a changelog entry for the webhook fix" --cwd ~/Projects/acme-api
+deskbridge watch            # follow the latest run (or: deskbridge watch <runId>)
+deskbridge approvals        # what is waiting
+deskbridge approve <id> allow
+```
+
+`deskbridge run` and `watch` print each message, tool call and result as it streams, and let you answer approvals with y / a / n; whichever answer comes first, terminal or phone, wins. Runs use the agent's "ask" mode by default (`send.liveMode`), so they don't silently inherit a skip-permissions setting from your local tool config. Unanswered requests are denied after `send.approvalTimeoutMinutes` (15). The start command for each tool can be changed with `agents.<id>.acp`.
+
 ## Security
 
 Anyone with a valid sign-in can do what DeskBridge allows, so the defaults are strict.
