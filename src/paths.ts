@@ -37,6 +37,7 @@ export class PathPolicy {
    * Relative paths resolve against the first root.
    */
   resolve(input: string): string {
+    if (!this.roots.length) throw new PathDenied('No folders are shared yet. Add one in the DeskBridge dashboard.');
     const expanded = expandHome(input.trim());
     const abs = resolve(this.roots[0], expanded);
     let real: string;

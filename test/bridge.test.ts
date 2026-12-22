@@ -6,9 +6,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
 import { parseConfig, type Config } from '../src/config.js';
 import { PathPolicy, PathDenied } from '../src/paths.js';
+import express from 'express';
 import { SessionStore } from '../src/sessions.js';
+import { ClaudeCodeAdapter } from '../src/agents/claude.js';
 import { hashPassword, verifyPassword } from '../src/auth.js';
-import { buildApp } from '../src/server.js';
+import { Runtime } from '../src/runtime.js';
+import { buildDashboard } from '../src/dashboard.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'bridge-test-'));
 const root = join(tmp, 'root');
@@ -63,16 +66,17 @@ describe('PathPolicy', () => {
 
 describe('SessionStore', () => {
   const policy = () => new PathPolicy([root], []);
+  const store = () => new SessionStore([new ClaudeCodeAdapter('claude', claudeDir)], policy());
 
   it('lists only sessions in allowed folders, with title and first prompt', () => {
-    const list = new SessionStore(claudeDir, policy()).list();
+    const list = store().list();
     expect(list.map((s) => s.sessionId)).toEqual([IN_ID]);
     expect(list[0].title).toBe('Bridge planning');
     expect(list[0].firstPrompt).toBe('Plan the bridge');
   });
 
   it('returns recent messages without noise, thinking or tool results', async () => {
-    const ctx = await new SessionStore(claudeDir, policy()).context(IN_ID);
+    const ctx = await store().context(IN_ID);
     expect(ctx.messages).toEqual([
       { role: 'user', at: '2026-12-20T10:00:00Z', text: 'Plan the bridge' },
       { role: 'assistant', at: '2026-12-20T10:00:05Z', text: 'Here is the plan.', tools: ['Bash'] },
@@ -80,9 +84,9 @@ describe('SessionStore', () => {
   });
 
   it('refuses sessions outside the allowed folders and bad ids', async () => {
-    const store = new SessionStore(claudeDir, policy());
-    await expect(store.context(OUT_ID)).rejects.toThrow(/outside/);
-    await expect(store.context('../../etc/passwd')).rejects.toThrow(/No session/);
+    const st = store();
+    await expect(st.context(OUT_ID)).rejects.toThrow(/outside/);
+    await expect(st.context('../../etc/passwd')).rejects.toThrow(/No session/);
   });
 });
 
@@ -99,13 +103,31 @@ describe('OAuth + MCP over HTTP', () => {
   let server: Server;
   let base: string;
   let cfg: Config;
+  void cfg;
 
+  let rt: Runtime;
   beforeAll(async () => {
     const port = 18000 + Math.floor(Math.random() * 2000);
     base = `http://127.0.0.1:${port}`;
-    cfg = parseConfig({ port, publicUrl: base, allowedRoots: [root], claudeProjectsDir: claudeDir, dataDir, passwordHash: hashPassword(PASSWORD) });
     mkdirSync(dataDir, { recursive: true });
-    const { app } = buildApp(cfg);
+    const cfgFile = join(tmp, 'config.json');
+    writeFileSync(
+      cfgFile,
+      JSON.stringify({
+        port,
+        dashboardPort: port + 1,
+        publicUrl: base,
+        allowedRoots: [root],
+        dataDir,
+        passwordHash: hashPassword(PASSWORD),
+        apps: { local: true },
+        agents: { 'claude-code': { sessionsDir: claudeDir }, codex: { enabled: false }, gemini: { enabled: false } },
+      }),
+    );
+    rt = new Runtime(cfgFile);
+    cfg = rt.cfg;
+    const app = express();
+    app.use(rt.handler);
     await new Promise<void>((res) => {
       server = app.listen(port, '127.0.0.1', () => res());
     });
@@ -206,10 +228,11 @@ describe('OAuth + MCP over HTTP', () => {
       params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } },
     });
     expect(init.json.result.serverInfo.name).toBe('deskbridge');
+    expect(init.json.result.instructions).toContain('search_sessions');
 
     const list = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
     expect(list.json.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(
-      ['get_session_context', 'git_log', 'list_dir', 'list_sessions', 'read_file'],
+      ['get_session_context', 'git_log', 'list_agents', 'list_dir', 'list_sessions', 'read_file', 'search_sessions'],
     );
 
     const read = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_file', arguments: { path: 'proj/a.txt', offset: 2, limit: 1 } } });
@@ -223,6 +246,10 @@ describe('OAuth + MCP over HTTP', () => {
     expect(dir.json.result.content[0].text).toContain('b.ts');
     expect(dir.json.result.content[0].text).not.toContain('.env');
 
+    const found = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'search_sessions', arguments: { query: 'bridge plan' } } });
+    expect(found.json.result.content[0].text).toContain(IN_ID);
+    expect(found.json.result.content[0].text).not.toContain(OUT_ID);
+
     const refreshed = await fetch(`${base}/token`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -231,8 +258,46 @@ describe('OAuth + MCP over HTTP', () => {
     expect(refreshed.status).toBe(200);
 
     const audit = readFileSync(join(dataDir, 'audit.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    expect(audit.map((a) => a.tool)).toEqual(['read_file', 'read_file', 'list_dir']);
+    expect(audit.map((a) => a.tool)).toEqual(['read_file', 'read_file', 'list_dir', 'search_sessions']);
+    expect(audit[0].clientName).toBe('test');
     expect(audit[1].ok).toBe(false);
     expect(audit[0].clientId).toBe(clientId);
+  });
+});
+
+describe('dashboard', () => {
+  it('needs the key, checks the host, and refuses writes without the header', async () => {
+    const port = 20500 + Math.floor(Math.random() * 1000);
+    const cfgFile = join(tmp, 'dash.json');
+    writeFileSync(cfgFile, JSON.stringify({ port: port - 1, dashboardPort: port, allowedRoots: [root], dataDir: join(tmp, 'dash-data'), agents: { codex: { enabled: false }, gemini: { enabled: false }, 'claude-code': { sessionsDir: claudeDir } } }));
+    const rt = new Runtime(cfgFile);
+    const { app, key } = buildDashboard(rt);
+    const srv = await new Promise<Server>((res) => {
+      const s = app.listen(port, '127.0.0.1', () => res(s));
+    });
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      expect((await fetch(`${base}/api/state`)).status).toBe(401);
+      expect((await fetch(`${base}/?key=wrong`)).status).toBe(401);
+      const login = await fetch(`${base}/?key=${key}`, { redirect: 'manual' });
+      const cookie = login.headers.get('set-cookie')!.split(';')[0];
+      const state = await (await fetch(`${base}/api/state`, { headers: { cookie } })).json();
+      expect(state.passwordSet).toBe(false);
+      expect(state.allowedRoots).toHaveLength(1);
+      const noHeader = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{"password":"long enough password"}' });
+      expect(noHeader.status).toBe(403);
+      const ok = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-deskbridge': '1' }, body: '{"password":"long enough password"}' });
+      expect(ok.status).toBe(200);
+      expect(rt.cfg.passwordHash).toBeTruthy();
+      // DNS rebinding: a foreign Host header is refused even with the cookie.
+      const { request } = await import('node:http');
+      const status = await new Promise<number>((res) => {
+        request({ host: '127.0.0.1', port, path: '/api/state', headers: { host: `evil.example:${port}`, cookie } }, (r) => res(r.statusCode!)).end();
+      });
+      expect(status).toBe(403);
+    } finally {
+      srv.close();
+      rt.stop();
+    }
   });
 });

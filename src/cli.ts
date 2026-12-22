@@ -1,7 +1,56 @@
+#!/usr/bin/env node
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
-import { loadConfig, updateConfigFile } from './config.js';
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { platform } from 'node:os';
+import express from 'express';
+import { loadConfig, patchConfigFile } from './config.js';
 import { AuthStore, hashPassword } from './auth.js';
+import { Runtime } from './runtime.js';
+import { buildDashboard } from './dashboard.js';
+import { TunnelManager } from './tunnel.js';
+import { install, uninstall } from './service.js';
+import { VERSION } from './version.js';
+
+const HELP = `DeskBridge ${VERSION}: bridge any AI to the computers on your desk.
+
+Usage: deskbridge [command]
+
+  start            Start the server and open the dashboard (default)
+    --no-open      Do not open the browser
+  dashboard        Open the dashboard of a running DeskBridge
+  install          Start DeskBridge at login (macOS, Linux, Windows)
+  uninstall        Stop starting at login
+  tunnel <host>    Put DeskBridge on your own hostname via Cloudflare, e.g. bridge.example.com
+  tunnel quick     Use a free trycloudflare.com address (changes on restart)
+  set-password     Set the password AI apps sign in with
+  revoke-all       Sign every AI app out
+  status           Show settings and where things are
+  --version        Print the version
+`;
+
+function openBrowser(url: string) {
+  const os = platform();
+  const [cmd, args] = os === 'darwin' ? ['open', [url]] : os === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : ['xdg-open', [url]];
+  spawn(cmd as string, args as string[], { stdio: 'ignore', detached: true }).unref();
+}
+
+function portFree(port: number): Promise<boolean> {
+  return new Promise((res) => {
+    const s = createServer()
+      .once('error', () => res(false))
+      .once('listening', () => s.close(() => res(true)))
+      .listen(port, '127.0.0.1');
+  });
+}
+
+function dashboardLink(dataDir: string, port: number): string | undefined {
+  const f = join(dataDir, 'dashboard.key');
+  return existsSync(f) ? `http://127.0.0.1:${port}/?key=${readFileSync(f, 'utf8').trim()}` : undefined;
+}
 
 async function askHidden(question: string): Promise<string> {
   const muted = new Writable({ write: (_c, _e, cb) => cb() });
@@ -13,23 +62,109 @@ async function askHidden(question: string): Promise<string> {
   return answer;
 }
 
+async function start(open: boolean) {
+  const cfg = loadConfig();
+  if (!(await portFree(cfg.port)) || !(await portFree(cfg.dashboardPort))) {
+    const link = dashboardLink(cfg.dataDir, cfg.dashboardPort);
+    console.log(`DeskBridge is already running.${link ? `\nDashboard: ${link}` : ''}`);
+    if (open && link) openBrowser(link);
+    return;
+  }
+  const rt = new Runtime();
+  const mcp = express();
+  mcp.use(rt.handler);
+  mcp.listen(cfg.port, '127.0.0.1');
+  const { app, key } = buildDashboard(rt);
+  const link = `http://127.0.0.1:${cfg.dashboardPort}/?key=${key}`;
+  app.listen(cfg.dashboardPort, '127.0.0.1', () => {
+    console.log(`DeskBridge ${VERSION}`);
+    console.log(`  Dashboard:     ${link}`);
+    console.log(`  Connector URL: ${rt.connectorUrl()}`);
+    console.log(`  Shared folders: ${rt.cfg.allowedRoots.join(', ') || 'none yet (add them in the dashboard)'}`);
+    if (!rt.cfg.passwordHash) console.log('  Next: open the dashboard and set a password.');
+    if (open) openBrowser(link);
+  });
+  rt.tunnel.on('url', (url: string) => console.log(`  Tunnel up:     ${url}/mcp`));
+  rt.startBackground();
+  const quit = () => {
+    rt.stop();
+    process.exit(0);
+  };
+  process.on('SIGINT', quit);
+  process.on('SIGTERM', quit);
+}
+
+async function tunnel(arg?: string) {
+  const cfg = loadConfig();
+  if (arg === 'quick') {
+    patchConfigFile({ tunnel: { mode: 'quick' } });
+    console.log('Quick tunnel on. The address changes each time DeskBridge restarts, so AI apps must reconnect then.');
+    return;
+  }
+  if (!arg || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(arg)) throw new Error('Usage: deskbridge tunnel bridge.example.com  (or: deskbridge tunnel quick)');
+  const tm = new TunnelManager(cfg.dataDir, cfg.port);
+  if (!tm.bin(cfg.tunnel)) {
+    console.log('Downloading cloudflared from Cloudflare…');
+    await tm.install();
+  }
+  if (!tm.loggedIn()) {
+    console.log('Opening Cloudflare in your browser. Pick the domain for this hostname.');
+    await tm.login(cfg.tunnel);
+  }
+  await tm.setup({ ...cfg.tunnel, hostname: arg.toLowerCase() });
+  patchConfigFile({ tunnel: { mode: 'named', hostname: arg.toLowerCase() } });
+  console.log(`Tunnel ready: https://${arg}/mcp\nRestart DeskBridge (or run "deskbridge start") to use it.`);
+}
+
 async function main() {
-  const cmd = process.argv[2];
-  if (cmd === 'set-password') {
-    loadConfig(); // fail early when there is no config
-    const a = await askHidden('New password (12+ characters): ');
-    if (a.length < 12) throw new Error('Use at least 12 characters.');
-    const b = await askHidden('Again: ');
-    if (a !== b) throw new Error('Passwords do not match.');
-    updateConfigFile('passwordHash', hashPassword(a));
-    const n = new AuthStore(loadConfig().dataDir).revokeAll();
-    console.log(`Password saved. ${n} old token(s) revoked. Restart the server to use the new password.`);
-  } else if (cmd === 'revoke-all') {
-    const n = new AuthStore(loadConfig().dataDir).revokeAll();
-    console.log(`Revoked ${n} token(s). Connected apps must sign in again.`);
-  } else {
-    console.log('Usage: tsx src/cli.ts set-password | revoke-all');
-    process.exit(1);
+  const [cmd = 'start', ...rest] = process.argv.slice(2);
+  switch (cmd) {
+    case 'start':
+      return start(!rest.includes('--no-open'));
+    case 'dashboard': {
+      const cfg = loadConfig();
+      const link = dashboardLink(cfg.dataDir, cfg.dashboardPort);
+      if (!link || (await portFree(cfg.dashboardPort))) throw new Error('DeskBridge is not running. Start it with: deskbridge start');
+      console.log(link);
+      openBrowser(link);
+      return;
+    }
+    case 'install':
+      return console.log(install());
+    case 'uninstall':
+      return console.log(uninstall());
+    case 'tunnel':
+      return tunnel(rest[0]);
+    case 'set-password': {
+      loadConfig();
+      const a = await askHidden('New password (12+ characters): ');
+      if (a.length < 12) throw new Error('Use at least 12 characters.');
+      const b = await askHidden('Again: ');
+      if (a !== b) throw new Error('Passwords do not match.');
+      const cfg = patchConfigFile({ passwordHash: hashPassword(a) });
+      const n = new AuthStore(cfg.dataDir).revokeAll();
+      return console.log(`Password saved. ${n} old sign-in(s) revoked.`);
+    }
+    case 'revoke-all': {
+      const n = new AuthStore(loadConfig().dataDir).revokeAll();
+      return console.log(`Revoked ${n} token(s). Connected AI apps must sign in again.`);
+    }
+    case 'status': {
+      const cfg = loadConfig();
+      return console.log(
+        JSON.stringify(
+          { version: VERSION, publicUrl: cfg.publicUrl, tunnel: cfg.tunnel, sharedFolders: cfg.allowedRoots, apps: cfg.apps, sendingTasks: cfg.send.enabled, passwordSet: !!cfg.passwordHash, dataDir: cfg.dataDir },
+          null,
+          2,
+        ),
+      );
+    }
+    case '--version':
+    case '-v':
+      return console.log(VERSION);
+    default:
+      console.log(HELP);
+      if (!['help', '--help', '-h'].includes(cmd)) process.exit(1);
   }
 }
 

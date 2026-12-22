@@ -8,6 +8,7 @@ import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { OAuthClientInformationFull, OAuthTokens, OAuthTokenRevocationRequest } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { InvalidGrantError, InvalidRequestError, InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { Config } from './config.js';
+import { redirectAllowed, appForRedirect } from './apps.js';
 
 export const SCOPE = 'bridge';
 
@@ -128,10 +129,55 @@ export class BridgeAuthProvider implements OAuthServerProvider {
   private codes = new Map<string, Code>();
   private failures: number[] = [];
 
+  private lastSeen = new Map<string, number>();
+
   constructor(
-    private cfg: Config,
+    private getCfg: () => Config,
     readonly store: AuthStore,
   ) {}
+
+  private get cfg(): Config {
+    return this.getCfg();
+  }
+
+  /** Display name of a registered client, e.g. "Claude" or "ChatGPT". */
+  clientName(clientId?: string): string | undefined {
+    if (!clientId) return undefined;
+    const c = this.store.state.clients[clientId];
+    if (!c) return undefined;
+    const app = c.redirect_uris?.map((u) => appForRedirect(String(u))).find(Boolean);
+    return c.client_name ?? app?.label;
+  }
+
+  /** Signed-in apps, for the dashboard. */
+  listClients() {
+    const now = Date.now();
+    const tokens = Object.values(this.store.state.tokens);
+    return Object.values(this.store.state.clients)
+      .map((c) => {
+        const app = c.redirect_uris?.map((u) => appForRedirect(String(u))).find(Boolean);
+        const active = tokens.filter((t) => t.clientId === c.client_id && t.kind === 'refresh' && t.expiresAt > now).length;
+        return {
+          clientId: c.client_id,
+          name: c.client_name ?? app?.label ?? 'Unknown app',
+          app: app?.id,
+          registeredAt: c.client_id_issued_at ? new Date(c.client_id_issued_at * 1000).toISOString() : undefined,
+          lastSeen: this.lastSeen.has(c.client_id) ? new Date(this.lastSeen.get(c.client_id)!).toISOString() : undefined,
+          signedIn: active > 0,
+        };
+      })
+      .sort((a, b) => Number(b.signedIn) - Number(a.signedIn) || (b.lastSeen ?? '').localeCompare(a.lastSeen ?? ''));
+  }
+
+  /** Sign an app out and forget its registration. */
+  revokeClient(clientId: string): boolean {
+    const state = this.store.state;
+    if (!state.clients[clientId]) return false;
+    for (const [k, t] of Object.entries(state.tokens)) if (t.clientId === clientId) delete state.tokens[k];
+    delete state.clients[clientId];
+    this.store.save();
+    return true;
+  }
 
   get clientsStore(): OAuthRegisteredClientsStore {
     return {
@@ -147,22 +193,21 @@ export class BridgeAuthProvider implements OAuthServerProvider {
   }
 
   private redirectAllowed(uri: string): boolean {
-    try {
-      const host = new URL(uri).hostname;
-      return this.cfg.allowedRedirectHosts.some((h) => host === h || host.endsWith('.' + h));
-    } catch {
-      return false;
-    }
+    return redirectAllowed(uri, this.cfg.apps, this.cfg.allowedRedirectHosts);
   }
 
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response): Promise<void> {
     if (!this.redirectAllowed(params.redirectUri)) {
-      throw new InvalidRequestError(`Redirect host not allowed: ${new URL(params.redirectUri).hostname}`);
+      const host = new URL(params.redirectUri).hostname;
+      const app = appForRedirect(params.redirectUri);
+      throw new InvalidRequestError(
+        app ? `${app.label} is not approved. Turn it on in the DeskBridge dashboard.` : `Sign-in from ${host} is not allowed.`,
+      );
     }
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
     if (!this.cfg.passwordHash) {
-      res.status(503).send(page('Not set up', '<h1>Not set up</h1><p>Run <code>npm run set-password</code> on the Mac first.</p>'));
+      res.status(503).send(page('Not set up', '<h1>Not set up</h1><p>Open the DeskBridge dashboard on that computer and set a password first.</p>'));
       return;
     }
     const id = token();
@@ -173,13 +218,13 @@ export class BridgeAuthProvider implements OAuthServerProvider {
       page(
         'Sign in to DeskBridge',
         `<h1>Sign in to DeskBridge</h1>
-<p>${esc(who)} (${esc(host)}) wants read access to the sessions and folders this Mac allows.</p>
+<p>${esc(who)} (${esc(host)}) wants access to the folders and AI sessions this computer shares.</p>
 <form method="post" action="login">
 <input type="hidden" name="request" value="${id}">
 <input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
 <button type="submit">Allow</button>
 </form>
-<p class="muted">Revoke any time with <code>npm run revoke-all</code>.</p>`,
+<p class="muted">You can sign it out any time from the DeskBridge dashboard.</p>`,
       ),
     );
   }
@@ -285,6 +330,7 @@ export class BridgeAuthProvider implements OAuthServerProvider {
     if (!stored || stored.kind !== 'access' || stored.expiresAt < Date.now()) {
       throw new InvalidTokenError('Invalid or expired access token');
     }
+    this.lastSeen.set(stored.clientId, Date.now());
     return {
       token: accessToken,
       clientId: stored.clientId,

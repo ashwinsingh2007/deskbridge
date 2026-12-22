@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync, rmSync, mkdirSync, readFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JobRunner, type Job } from '../src/jobs.js';
+import { ClaudeCodeAdapter } from '../src/agents/claude.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'bridge-jobs-'));
 const fake = join(tmp, 'fake-claude');
@@ -28,9 +29,10 @@ printf '{"result":"echo: %s","session_id":"new-session","total_cost_usd":0.01,"n
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
+const claude = (bin = fake) => new ClaudeCodeAdapter(bin, tmp);
+
 function runner(extra: Partial<ConstructorParameters<typeof JobRunner>[1]> = {}) {
   return new JobRunner(join(tmp, 'data'), {
-    claudeBin: fake,
     permissionMode: 'acceptEdits',
     allowedTools: ['Bash(npm test:*)'],
     timeoutMinutes: 1,
@@ -51,7 +53,7 @@ async function settle(r: JobRunner, id: string): Promise<Job> {
 describe('JobRunner', () => {
   it('runs a job, passes the message on stdin and records the result', async () => {
     const r = runner();
-    const job = r.start({ cwd: tmp, message: '--not-a-flag hello', resumeSessionId: 'abc', fork: true });
+    const job = r.start({ adapter: claude(), cwd: tmp, message: '--not-a-flag hello', resumeSessionId: 'abc', fork: true });
     const done = await settle(r, job.jobId);
     expect(done.status).toBe('done');
     expect(done.result).toBe('echo: --not-a-flag hello');
@@ -65,15 +67,15 @@ describe('JobRunner', () => {
 
   it('records Claude Code errors', async () => {
     const r = runner();
-    const done = await settle(r, r.start({ cwd: tmp, message: 'fail please', fork: false }).jobId);
+    const done = await settle(r, r.start({ adapter: claude(), cwd: tmp, message: 'fail please', fork: false }).jobId);
     expect(done.status).toBe('failed');
     expect(done.error).toBe('boom');
   });
 
   it('cancels a running job and enforces the concurrency limit', async () => {
     const r = runner({ maxConcurrent: 1 });
-    const job = r.start({ cwd: tmp, message: 'sleep', fork: false });
-    expect(() => r.start({ cwd: tmp, message: 'x', fork: false })).toThrow(/limit 1/);
+    const job = r.start({ adapter: claude(), cwd: tmp, message: 'sleep', fork: false });
+    expect(() => r.start({ adapter: claude(), cwd: tmp, message: 'x', fork: false })).toThrow(/limit 1/);
     expect(r.cancel(job.jobId)).toBe(true);
     const done = await settle(r, job.jobId);
     expect(done.status).toBe('cancelled');
@@ -81,13 +83,13 @@ describe('JobRunner', () => {
 
   it('times out long jobs', async () => {
     const r = runner({ timeoutMinutes: 0.005 }); // 0.3 s
-    const done = await settle(r, r.start({ cwd: tmp, message: 'sleep', fork: false }).jobId);
+    const done = await settle(r, r.start({ adapter: claude(), cwd: tmp, message: 'sleep', fork: false }).jobId);
     expect(done.status).toBe('timed_out');
   });
 
   it('reports a missing claude binary', async () => {
-    const r = runner({ claudeBin: join(tmp, 'nope') });
-    const done = await settle(r, r.start({ cwd: tmp, message: 'hi', fork: false }).jobId);
+    const r = runner();
+    const done = await settle(r, r.start({ adapter: claude(join(tmp, 'nope')), cwd: tmp, message: 'hi', fork: false }).jobId);
     expect(done.status).toBe('failed');
     expect(done.error).toMatch(/Could not start/);
   });

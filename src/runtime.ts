@@ -1,0 +1,103 @@
+import type { RequestHandler } from 'express';
+import { configPath, loadConfig, patchConfigFile, type Config } from './config.js';
+import { PathPolicy } from './paths.js';
+import { SessionStore } from './sessions.js';
+import { SearchIndex } from './search.js';
+import { AuditLog } from './audit.js';
+import { AuthStore, BridgeAuthProvider } from './auth.js';
+import { JobRunner } from './jobs.js';
+import { buildAgents, type AgentInfo } from './agents/index.js';
+import { buildMcpApp } from './server.js';
+import { TunnelManager } from './tunnel.js';
+import type { ToolDeps } from './tools.js';
+
+/**
+ * Everything DeskBridge runs, built from the config. Settings changed in the dashboard
+ * are applied here without a restart; the MCP app is rebuilt behind a stable handler.
+ */
+export class Runtime {
+  cfg: Config;
+  readonly audit: AuditLog;
+  readonly jobs: JobRunner;
+  readonly provider: BridgeAuthProvider;
+  readonly tunnel: TunnelManager;
+  deps!: ToolDeps;
+  private search?: SearchIndex;
+  agents: AgentInfo[] = [];
+  /** Public URL in use now (the tunnel's, in quick mode). */
+  publicUrl: string;
+  private mcp!: RequestHandler;
+  private indexTimer?: NodeJS.Timeout;
+
+  constructor(readonly path = configPath()) {
+    this.cfg = loadConfig(path);
+    this.audit = new AuditLog(this.cfg.dataDir);
+    this.jobs = new JobRunner(this.cfg.dataDir, this.cfg.send);
+    this.provider = new BridgeAuthProvider(() => this.cfg, new AuthStore(this.cfg.dataDir));
+    this.tunnel = new TunnelManager(this.cfg.dataDir, this.cfg.port);
+    this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;
+    this.tunnel.on('url', (url: string) => this.setPublicUrl(url));
+    this.build();
+  }
+
+  private build(): void {
+    const policy = new PathPolicy(this.cfg.allowedRoots, this.cfg.denyPatterns);
+    const { adapters, info } = buildAgents(this.cfg);
+    this.agents = info;
+    const sessions = new SessionStore(adapters, policy);
+    this.jobs.opts = this.cfg.send;
+    if (this.search) this.search.store = sessions;
+    else this.search = new SearchIndex(this.cfg.dataDir, sessions);
+    this.deps = {
+      cfg: this.cfg,
+      policy,
+      sessions,
+      search: this.search,
+      audit: this.audit,
+      jobs: this.jobs,
+      clientName: (id) => this.provider.clientName(id),
+    };
+    this.mcp = buildMcpApp(this.publicUrl, this.provider, this.deps);
+  }
+
+  /** Stable request handler for the MCP port. */
+  handler: RequestHandler = (req, res, next) => this.mcp(req, res, next);
+
+  connectorUrl(): string {
+    return `${this.publicUrl}/mcp`;
+  }
+
+  setPublicUrl(url: string): void {
+    if (url === this.publicUrl) return;
+    this.publicUrl = url.replace(/\/+$/, '');
+    this.build();
+  }
+
+  /** Save a settings change to the config file and apply it. */
+  apply(patch: Record<string, unknown>): Config {
+    const tunnelBefore = JSON.stringify(this.cfg.tunnel);
+    this.cfg = patchConfigFile(patch, this.path);
+    if (JSON.stringify(this.cfg.tunnel) !== tunnelBefore) {
+      if (this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname) this.publicUrl = `https://${this.cfg.tunnel.hostname}`;
+      if (this.cfg.tunnel.mode === 'none') this.publicUrl = this.cfg.publicUrl;
+      this.tunnel.start(this.cfg.tunnel);
+    }
+    this.build();
+    void this.deps.search.refresh(60_000);
+    return this.cfg;
+  }
+
+  /** Start background work: the tunnel and the search index. */
+  startBackground(): void {
+    this.tunnel.start(this.cfg.tunnel);
+    const index = () => void this.deps.search.refresh(120_000).catch((e) => console.error('index refresh failed:', e));
+    index();
+    this.indexTimer = setInterval(index, 10 * 60_000);
+    this.indexTimer.unref();
+  }
+
+  stop(): void {
+    this.tunnel.stop();
+    if (this.indexTimer) clearInterval(this.indexTimer);
+  }
+}

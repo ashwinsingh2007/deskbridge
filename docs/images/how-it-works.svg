@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif">
+  <title>How DeskBridge works: AI apps connect over HTTPS through a Cloudflare Tunnel to DeskBridge on your computer, which reads your folders and local AI sessions and can send them tasks.</title>
+  <rect width="960" height="420" rx="18" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2547D0"/></marker>
+  </defs>
+
+  <!-- Callers -->
+  <text x="40" y="48" font-size="13" font-weight="700" fill="#5d6470" letter-spacing=".06em">ANY AI APP</text>
+  <g font-size="15" font-weight="600" fill="#14161a">
+    <rect x="40" y="66" width="190" height="46" rx="10" fill="#f6f7f9" stroke="#e3e6eb"/><text x="58" y="95">Claude (phone, web)</text>
+    <rect x="40" y="124" width="190" height="46" rx="10" fill="#f6f7f9" stroke="#e3e6eb"/><text x="58" y="153">ChatGPT</text>
+    <rect x="40" y="182" width="190" height="46" rx="10" fill="#f6f7f9" stroke="#e3e6eb"/><text x="58" y="211">Cursor, VS Code</text>
+    <rect x="40" y="240" width="190" height="46" rx="10" fill="#f6f7f9" stroke="#e3e6eb"/><text x="58" y="269">Any MCP client</text>
+  </g>
+
+  <!-- Arrow to tunnel -->
+  <path d="M240 176 H318" stroke="#2547D0" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="246" y="162" font-size="12" fill="#5d6470">HTTPS</text>
+  <text x="246" y="200" font-size="12" fill="#5d6470">sign in once</text>
+
+  <!-- Tunnel -->
+  <rect x="326" y="136" width="128" height="80" rx="12" fill="#e8edfc" stroke="#2547D0"/>
+  <text x="390" y="171" font-size="15" font-weight="700" fill="#2547D0" text-anchor="middle">Cloudflare</text>
+  <text x="390" y="192" font-size="15" font-weight="700" fill="#2547D0" text-anchor="middle">Tunnel</text>
+  <path d="M462 176 H520" stroke="#2547D0" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Computer -->
+  <rect x="528" y="30" width="396" height="360" rx="16" fill="#fbfcfd" stroke="#c9ced8" stroke-dasharray="6 5"/>
+  <text x="548" y="58" font-size="13" font-weight="700" fill="#5d6470" letter-spacing=".06em">YOUR COMPUTER</text>
+
+  <rect x="548" y="74" width="356" height="70" rx="12" fill="#2547D0"/>
+  <text x="568" y="104" font-size="18" font-weight="700" fill="#fff">DeskBridge</text>
+  <text x="568" y="126" font-size="13" fill="#dfe6ff">approved apps · shared folders · audit log</text>
+
+  <path d="M640 144 V176" stroke="#2547D0" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M812 144 V176" stroke="#2547D0" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="548" y="184" width="190" height="118" rx="12" fill="#fff" stroke="#e3e6eb"/>
+  <text x="564" y="210" font-size="14" font-weight="700" fill="#14161a">AI sessions</text>
+  <text x="564" y="234" font-size="13" fill="#5d6470">Claude Code</text>
+  <text x="564" y="254" font-size="13" fill="#5d6470">Codex CLI</text>
+  <text x="564" y="274" font-size="13" fill="#5d6470">Gemini CLI</text>
+  <text x="564" y="292" font-size="12" fill="#2547D0">search · read · send tasks</text>
+
+  <rect x="750" y="184" width="154" height="118" rx="12" fill="#fff" stroke="#e3e6eb"/>
+  <text x="766" y="210" font-size="14" font-weight="700" fill="#14161a">Shared folders</text>
+  <text x="766" y="234" font-size="13" fill="#5d6470">files</text>
+  <text x="766" y="254" font-size="13" fill="#5d6470">git log, status</text>
+  <text x="766" y="274" font-size="13" fill="#5d6470">secrets hidden</text>
+
+  <rect x="548" y="318" width="356" height="52" rx="12" fill="#f6f7f9" stroke="#e3e6eb"/>
+  <text x="568" y="349" font-size="13" fill="#14161a"><tspan font-weight="700">Dashboard</tspan> on localhost: activity, jobs, settings</text>
+</svg>

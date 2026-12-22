@@ -1,7 +1,11 @@
 {
-  "port": 8787,
-  "publicUrl": "https://bridge.example.com",
   "allowedRoots": ["~/Projects"],
-  "claudeProjectsDir": "~/.claude/projects",
-  "dataDir": "~/.deskbridge"
+  "apps": { "claude": true, "chatgpt": false, "cursor": false, "vscode": false, "local": false },
+  "agents": {
+    "claude-code": { "enabled": true },
+    "codex": { "enabled": true },
+    "gemini": { "enabled": true }
+  },
+  "send": { "enabled": false, "permissionMode": "acceptEdits", "timeoutMinutes": 30, "maxConcurrent": 3 },
+  "tunnel": { "mode": "named", "hostname": "bridge.example.com" }
 }

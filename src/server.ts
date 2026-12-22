@@ -4,28 +4,13 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js';
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
-import { loadConfig, type Config } from './config.js';
-import { PathPolicy } from './paths.js';
-import { SessionStore } from './sessions.js';
-import { AuditLog } from './audit.js';
-import { AuthStore, BridgeAuthProvider, SCOPE } from './auth.js';
-import { registerTools, type ToolDeps } from './tools.js';
-import { JobRunner } from './jobs.js';
+import { SCOPE, type BridgeAuthProvider } from './auth.js';
+import { registerTools, serverInstructions, type ToolDeps } from './tools.js';
+import { VERSION } from './version.js';
 
-const VERSION = '0.1.0';
-
-export function buildApp(cfg: Config): { app: Express; provider: BridgeAuthProvider } {
-  const policy = new PathPolicy(cfg.allowedRoots, cfg.denyPatterns);
-  const deps: ToolDeps = {
-    cfg,
-    policy,
-    sessions: new SessionStore(cfg.claudeProjectsDir, policy),
-    audit: new AuditLog(cfg.dataDir),
-    jobs: cfg.send.enabled ? new JobRunner(cfg.dataDir, cfg.send) : undefined,
-  };
-  const provider = new BridgeAuthProvider(cfg, new AuthStore(cfg.dataDir));
-
-  const publicUrl = new URL(cfg.publicUrl);
+/** The MCP side: OAuth endpoints, the sign-in page and /mcp. Rebuilt when the public URL or settings change. */
+export function buildMcpApp(publicUrlStr: string, provider: BridgeAuthProvider, deps: ToolDeps): Express {
+  const publicUrl = new URL(publicUrlStr);
   const mcpUrl = new URL('/mcp', publicUrl);
 
   // Requests arrive through the tunnel with the public Host header, or locally.
@@ -36,7 +21,7 @@ export function buildApp(cfg: Config): { app: Express; provider: BridgeAuthProvi
   app.set('trust proxy', 1);
 
   app.get('/healthz', (_req, res) => {
-    res.json({ ok: true, version: VERSION });
+    res.json({ ok: true, name: 'deskbridge', version: VERSION });
   });
 
   app.use(
@@ -46,7 +31,7 @@ export function buildApp(cfg: Config): { app: Express; provider: BridgeAuthProvi
       resourceServerUrl: mcpUrl,
       scopesSupported: [SCOPE],
       resourceName: 'DeskBridge',
-      // Claude keeps its registration; a client secret that expired would force a reconnect.
+      // Apps keep their registration; a client secret that expired would force a reconnect.
       clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
     }),
   );
@@ -58,9 +43,9 @@ export function buildApp(cfg: Config): { app: Express; provider: BridgeAuthProvi
     resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl),
   });
 
-  // Stateless: a fresh server and transport per request, nothing kept between calls.
+  // Stateless: a fresh MCP server and transport per request, nothing kept between calls.
   app.post('/mcp', auth, async (req, res) => {
-    const server = new McpServer({ name: 'deskbridge', version: VERSION });
+    const server = new McpServer({ name: 'deskbridge', version: VERSION }, { instructions: serverInstructions(deps) });
     registerTools(server, deps);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
@@ -83,18 +68,5 @@ export function buildApp(cfg: Config): { app: Express; provider: BridgeAuthProvi
   app.get('/mcp', notAllowed);
   app.delete('/mcp', notAllowed);
 
-  return { app, provider };
-}
-
-const isMain = import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  const cfg = loadConfig();
-  const { app } = buildApp(cfg);
-  app.listen(cfg.port, '127.0.0.1', () => {
-    console.log(`DeskBridge ${VERSION} on http://127.0.0.1:${cfg.port}/mcp`);
-    console.log(`Public URL: ${cfg.publicUrl}/mcp`);
-    console.log(`Allowed folders:\n  ${cfg.allowedRoots.join('\n  ')}`);
-    console.log(cfg.send.enabled ? `send_to_session ON (permission mode: ${cfg.send.permissionMode})` : 'send_to_session off');
-    if (!cfg.passwordHash) console.warn('No password set: run `npm run set-password` before connecting.');
-  });
+  return app;
 }

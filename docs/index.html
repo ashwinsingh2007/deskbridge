@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskBridge: bridge any AI to the computers on your desk</title>
+<meta name="description" content="DeskBridge is a free, open-source MCP server. Add one URL to Claude, ChatGPT or Cursor and that AI can read your Claude Code, Codex and Gemini CLI sessions and send them tasks, from your phone or anywhere. Self-hosted, MIT licensed, runs on Mac, Windows and Linux.">
+<meta name="theme-color" content="#2547D0">
+<link rel="canonical" href="https://deskbridge.dataotto.com/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DeskBridge">
+<meta property="og:title" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta property="og:description" content="One URL connects Claude, ChatGPT or Cursor to your machine. Read your Claude Code, Codex and Gemini CLI sessions and send them tasks from anywhere. Free and open source.">
+<meta property="og:url" content="https://deskbridge.dataotto.com/">
+<meta property="og:image" content="https://deskbridge.dataotto.com/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DeskBridge: bridge any AI to the computers on your desk">
+<meta name="twitter:description" content="One URL connects Claude, ChatGPT or Cursor to your machine. Read your coding-agent sessions and send them tasks from anywhere. Free and open source.">
+<meta name="twitter:image" content="https://deskbridge.dataotto.com/social-preview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","@id":"https://deskbridge.dataotto.com/#app","name":"DeskBridge","url":"https://deskbridge.dataotto.com/","description":"A free, open-source, self-hosted MCP server that connects any MCP-capable AI app (Claude, ChatGPT, Cursor and others) to your computer, so it can read and search your Claude Code, Codex and Gemini CLI sessions and send them tasks.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","softwareRequirements":"Node.js 20 or later","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/ashwinsingh2007/deskbridge","downloadUrl":"https://www.npmjs.com/package/deskbridge","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"creator":{"@type":"Organization","name":"DataOtto","url":"https://dataotto.com/"}},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What is DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"DeskBridge is a free, open-source MCP server that runs on your own computer. You add its URL to an AI app such as Claude, ChatGPT or Cursor, sign in once, and that AI can read your coding-agent sessions and project folders, search them, and send tasks into a session."}},
+{"@type":"Question","name":"Which AI apps can connect to DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"Any app that supports remote MCP servers with OAuth sign-in, including Claude (web, desktop and phone), ChatGPT and Cursor. You choose which apps are allowed in the dashboard."}},
+{"@type":"Question","name":"Which coding agents does DeskBridge read?","acceptedAnswer":{"@type":"Answer","text":"Claude Code, Codex and Gemini CLI. It lists their sessions, shows the recent messages of a session, searches across all of them, and can run a new message in a session headless and return the reply."}},
+{"@type":"Question","name":"Does my code go through a third-party server?","acceptedAnswer":{"@type":"Answer","text":"No. DeskBridge runs on your machine and is reached through your own Cloudflare Tunnel. Only the AI app you connected receives the results of the tools it calls."}},
+{"@type":"Question","name":"Do I need my own domain?","acceptedAnswer":{"@type":"Answer","text":"No. A Cloudflare Tunnel on your own domain gives a fixed URL, which is best for a connector that stays added. Without a domain you can use a quick tunnel to try it."}},
+{"@type":"Question","name":"Is DeskBridge free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is open source under the MIT license and runs on Mac, Windows and Linux with Node.js 20 or later."}},
+{"@type":"Question","name":"How is DeskBridge different from Desktop Commander?","acceptedAnswer":{"@type":"Answer","text":"Desktop Commander gives Claude Desktop the terminal and files of the same computer it runs on. DeskBridge is for reaching your computer from somewhere else, such as the Claude phone app, and it reads and drives your coding-agent sessions."}}
+]}
+]}
+</script>
+<style>
+  :root {
+    --paper: #ffffff; --mist: #f5f6f8; --ink: #111318; --muted: #4a4e57; --faint: #767a83; --line: #e7e8ec;
+    --accent: #2547d0; --accent-soft: #edf1fd; --accent-deep: #1a3399; --live: #14995a;
+    --heading: "Schibsted Grotesk", system-ui, sans-serif;
+    --sans: Inter, system-ui, -apple-system, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16.5px/1.7 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: var(--heading); font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  code, pre, .mono { font-family: var(--mono); }
+  .wrap { max-width: 76rem; margin: 0 auto; padding: 0 24px; }
+  @media (min-width: 768px) { .wrap { padding: 0 48px; } }
+  .eyebrow { font: 500 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--faint); }
+  .muted { color: var(--muted); }
+
+  /* header */
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,0.88); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 18px var(--heading); text-decoration: none; letter-spacing: -0.01em; }
+  .brand img { width: 28px; height: 28px; }
+  nav.links { display: none; gap: 26px; margin-left: auto; font-size: 15px; }
+  nav.links a { text-decoration: none; color: var(--muted); }
+  nav.links a:hover { color: var(--ink); }
+  @media (min-width: 860px) { nav.links { display: flex; } }
+  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 11px 20px; font: 500 15px var(--sans); text-decoration: none; transition: background .2s, color .2s, border-color .2s; }
+  .btn-dark { background: var(--ink); color: #fff; }
+  .btn-dark:hover { background: var(--accent); }
+  .btn-line { border: 1px solid var(--line); color: var(--ink); background: #fff; }
+  .btn-line:hover { border-color: var(--ink); }
+  header.top .btn { margin-left: auto; padding: 8px 16px; font-size: 14px; }
+  @media (min-width: 860px) { header.top .btn { margin-left: 0; } }
+
+  /* hero */
+  .hero { padding: 88px 0 64px; border-bottom: 1px solid var(--line); }
+  .hero h1 { font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 19ch; }
+  .hero h1 span { color: var(--accent); }
+  .hero .lead { margin-top: 28px; max-width: 40rem; font-size: 19px; line-height: 1.65; color: var(--muted); }
+  .cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .cmd { display: inline-flex; align-items: center; gap: 14px; border: 1px solid var(--line); background: var(--mist); border-radius: 12px; padding: 10px 10px 10px 18px; font: 500 15px var(--mono); }
+  .cmd .p { color: var(--faint); }
+  .cmd button { border: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: 500 13px var(--sans); cursor: pointer; color: var(--ink); }
+  .cmd button:hover { border-color: var(--ink); }
+  .facts { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px 24px; font: 500 12.5px var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); padding: 0; list-style: none; }
+  .facts li::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 9px; vertical-align: 2px; }
+
+  /* diagram */
+  .diagram { margin-top: 64px; display: grid; gap: 18px; align-items: center; }
+  @media (min-width: 900px) { .diagram { grid-template-columns: 1fr auto 1.05fr auto 1fr; } }
+  .col { display: grid; gap: 10px; }
+  .col .label { margin-bottom: 4px; }
+  .node { border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 13px 16px; display: flex; align-items: center; gap: 12px; font-size: 15px; box-shadow: 0 10px 30px -24px rgba(17,19,24,.35); }
+  .node .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
+  .node small { display: block; color: var(--faint); font-size: 12.5px; line-height: 1.4; }
+  .hub { border-radius: 20px; background: var(--accent); color: #fff; padding: 26px 24px; box-shadow: 0 30px 60px -30px rgba(37,71,208,.6); }
+  .hub h3 { font-size: 24px; display: flex; align-items: center; gap: 10px; }
+  .hub h3 img { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); }
+  .hub ul { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; font: 13.5px/1.4 var(--mono); }
+  .hub li { background: rgba(255,255,255,.12); border-radius: 8px; padding: 7px 10px; }
+  .arrow { text-align: center; color: var(--faint); font: 500 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  .arrow b { display: block; font-size: 26px; color: var(--accent); font-weight: 400; line-height: 1; }
+  @media (max-width: 899px) { .arrow b { transform: rotate(90deg); } }
+
+  /* sections */
+  section.block { padding: 96px 0; border-bottom: 1px solid var(--line); }
+  section.alt { background: var(--mist); }
+  .head { max-width: 46rem; }
+  .head h2 { margin-top: 18px; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.08; }
+  .head p { margin-top: 18px; font-size: 17.5px; color: var(--muted); }
+
+  .asks { margin-top: 48px; display: grid; gap: 16px; }
+  @media (min-width: 760px) { .asks { grid-template-columns: 1fr 1fr; } }
+  .ask { border: 1px solid var(--line); background: #fff; border-radius: 18px; padding: 22px 24px; }
+  .ask q { display: block; font: 500 18px/1.45 var(--heading); quotes: "\201C" "\201D"; }
+  .ask p { margin: 12px 0 0; font-size: 15px; color: var(--muted); }
+  .ask code { font-size: 13px; background: var(--accent-soft); color: var(--accent-deep); padding: 2px 6px; border-radius: 6px; }
+
+  .steps { margin-top: 48px; display: grid; gap: 0; counter-reset: s; }
+  @media (min-width: 860px) { .steps { grid-template-columns: repeat(3, 1fr); gap: 40px; } }
+  .step { border-top: 1px solid var(--ink); padding: 22px 0 30px; }
+  .step .n { font: 500 13px var(--mono); color: var(--accent); }
+  .step h3 { margin-top: 10px; font-size: 22px; }
+  .step p { margin: 10px 0 0; color: var(--muted); font-size: 15.5px; }
+  .step code { font-size: 13.5px; }
+
+  .tools { margin-top: 48px; border-top: 1px solid var(--line); }
+  .tool { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  @media (min-width: 760px) { .tool { grid-template-columns: 16rem 1fr; gap: 32px; } }
+  .tool code { font-size: 14.5px; color: var(--accent-deep); }
+  .tool p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .grid2 { margin-top: 48px; display: grid; gap: 18px; }
+  @media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1040px) { .grid3 { grid-template-columns: 1fr 1fr 1fr; } }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .card h3 { font-size: 18px; }
+  .card p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+
+  .dash { margin-top: 48px; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: #fff; }
+  .dash .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--mist); font: 13px var(--mono); color: var(--faint); }
+  .dash .bar i { width: 10px; height: 10px; border-radius: 50%; background: #d9dbe1; display: inline-block; }
+  .dash .bar span { margin-left: 10px; }
+  .dash .body { display: grid; gap: 0; }
+  @media (min-width: 860px) { .dash .body { grid-template-columns: 1fr 1fr; } }
+  .panel { padding: 22px 24px; border-bottom: 1px solid var(--line); }
+  @media (min-width: 860px) { .panel:nth-child(odd) { border-right: 1px solid var(--line); } }
+  .panel h3 { font-size: 16px; }
+  .panel p { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; }
+
+  table.cmp { width: 100%; border-collapse: collapse; margin-top: 48px; font-size: 15px; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  table.cmp th, table.cmp td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.cmp thead th { font: 600 14px var(--heading); background: var(--mist); }
+  table.cmp thead th.us { color: var(--accent); }
+  table.cmp td.us { font-weight: 500; color: var(--ink); background: var(--accent-soft); }
+  table.cmp td { color: var(--muted); }
+  table.cmp tbody th { font-weight: 500; color: var(--ink); min-width: 13rem; }
+  .note { margin-top: 18px; color: var(--muted); font-size: 15px; max-width: 48rem; }
+
+  pre.code { margin: 0; background: var(--ink); color: #e9ebf0; border-radius: 16px; padding: 22px 24px; overflow-x: auto; font-size: 14px; line-height: 1.75; }
+  pre.code .c { color: #8a90a0; }
+  .quick { margin-top: 48px; display: grid; gap: 24px; }
+  @media (min-width: 900px) { .quick { grid-template-columns: 1.1fr 0.9fr; align-items: start; } }
+  .quick ol { margin: 0; padding-left: 20px; color: var(--muted); }
+  .quick li { margin-bottom: 12px; }
+  .quick li b { color: var(--ink); font-weight: 600; }
+
+  .faq { margin-top: 40px; border-top: 1px solid var(--line); }
+  details { border-bottom: 1px solid var(--line); padding: 20px 0; }
+  summary { cursor: pointer; list-style: none; font: 600 18px var(--heading); display: flex; justify-content: space-between; gap: 20px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--accent); font-weight: 400; font-size: 24px; line-height: 1; }
+  details[open] summary::after { content: "\2212"; }
+  details p { margin: 12px 0 0; color: var(--muted); max-width: 48rem; }
+
+  .final { padding: 96px 0; text-align: left; }
+  .final h2 { font-size: clamp(2rem, 4.4vw, 3.4rem); line-height: 1.05; max-width: 18ch; }
+  footer { border-top: 1px solid var(--line); padding: 32px 0 44px; font-size: 14.5px; color: var(--faint); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+  footer a { text-decoration: none; color: var(--muted); }
+  footer a:hover { color: var(--ink); }
+  footer .by { margin-right: auto; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">DeskBridge</a>
+    <nav class="links" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#tools">Tools</a>
+      <a href="#security">Security</a>
+      <a href="#compare">Compare</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-dark" href="https://github.com/ashwinsingh2007/deskbridge">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Open-source MCP server · by DataOtto</p>
+    <h1>Bridge any AI to the computers <span>on your desk.</span></h1>
+    <p class="lead">Add one URL to Claude, ChatGPT or Cursor and sign in once. That AI can then read your Claude Code, Codex and Gemini CLI sessions, find the one that knows the answer, and send it a task. From your phone, a train, or another laptop.</p>
+    <div class="cta">
+      <div class="cmd" aria-label="Install command"><span><span class="p">$</span> npx deskbridge</span><button type="button" data-copy="npx deskbridge">Copy</button></div>
+      <a class="btn btn-line" href="https://github.com/ashwinsingh2007/deskbridge">View on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+    <ul class="facts">
+      <li>MIT licensed</li>
+      <li>Mac, Windows, Linux</li>
+      <li>Self-hosted</li>
+      <li>Your own tunnel</li>
+    </ul>
+
+    <div class="diagram" aria-label="How DeskBridge connects AI apps to your computer">
+      <div class="col">
+        <p class="eyebrow label">Any AI app with MCP</p>
+        <div class="node"><span class="dot"></span><div>Claude<small>web, desktop, phone app</small></div></div>
+        <div class="node"><span class="dot"></span><div>ChatGPT<small>custom connector</small></div></div>
+        <div class="node"><span class="dot"></span><div>Cursor and others<small>remote MCP with sign-in</small></div></div>
+      </div>
+      <div class="arrow"><b>→</b>HTTPS + OAuth</div>
+      <div class="hub">
+        <h3><img src="icon.svg" alt="">DeskBridge</h3>
+        <ul>
+          <li>search_sessions</li>
+          <li>get_session_context</li>
+          <li>send_to_session</li>
+          <li>read_file · git_log</li>
+        </ul>
+      </div>
+      <div class="arrow"><b>→</b>on your machine</div>
+      <div class="col">
+        <p class="eyebrow label">Your computer</p>
+        <div class="node"><span class="dot"></span><div>Claude Code<small>sessions and headless runs</small></div></div>
+        <div class="node"><span class="dot"></span><div>Codex and Gemini CLI<small>sessions and headless runs</small></div></div>
+        <div class="node"><span class="dot"></span><div>Project folders and git<small>only the folders you allow</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="asks">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">What you can ask</p>
+      <h2>Plan on your phone. Let the session on your laptop pick it up.</h2>
+      <p>You plan in a chat app, but the code and the agent sessions live on your computer. DeskBridge closes that gap, so you stop re-explaining the same context every time you switch.</p>
+    </div>
+    <div class="asks">
+      <div class="ask"><q>Which session was I using for the Razorpay webhook?</q><p>Searches every Claude Code, Codex and Gemini CLI session in your allowed folders and returns the best matches, with the agent, project and date. <code>search_sessions</code></p></div>
+      <div class="ask"><q>What did I finish in the Signalyst session yesterday?</q><p>Reads the latest messages of that session, with the tools it used, so you can pick up where you left off. <code>get_session_context</code></p></div>
+      <div class="ask"><q>Send this to that session: run the tests and fix what fails.</q><p>Runs your message in that session headless. Quick replies come back in the same chat; long jobs give you an id to check later. <code>send_to_session</code></p></div>
+      <div class="ask"><q>What changed in the website repo this week?</q><p>Shows the branch, changed files and recent commits of any repo inside your allowed folders. <code>git_log</code></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block alt" id="how">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">How it works</p>
+      <h2>Three steps, about ten minutes.</h2>
+      <p>DeskBridge is a small Node.js server that speaks the Model Context Protocol (MCP). Your AI app calls it over HTTPS through a tunnel you own, and it does the work on your machine.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><span class="n">01</span><h3>Run it</h3><p><code>npx deskbridge</code> starts the server and opens the dashboard on localhost. Pick the folders the AI may see and set a password.</p></div>
+      <div class="step"><span class="n">02</span><h3>Open a tunnel</h3><p>Point a Cloudflare Tunnel on your own domain at it for a fixed URL, or start a quick tunnel to try it with no domain. No router ports are opened.</p></div>
+      <div class="step"><span class="n">03</span><h3>Connect your AI</h3><p>Paste the URL into Claude, ChatGPT or Cursor as a custom connector and sign in once. Then just ask.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="tools">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Tools</p>
+      <h2>What the AI can call.</h2>
+      <p>Every tool works only inside the folders you allow, and every call is written to a local audit log.</p>
+    </div>
+    <div class="tools">
+      <div class="tool"><code>list_sessions</code><p>Recent sessions from Claude Code, Codex and Gemini CLI: title, project folder, branch, first prompt and last activity.</p></div>
+      <div class="tool"><code>search_sessions</code><p>Finds the sessions that talked about a topic, across every agent, ranked by match and recency.</p></div>
+      <div class="tool"><code>get_session_context</code><p>The latest user and assistant messages of one session. Tool calls show as names only.</p></div>
+      <div class="tool"><code>send_to_session</code><p>Runs a message in a session headless, or starts a new session in a folder. A session that is open in your terminal is forked, never written into.</p></div>
+      <div class="tool"><span><code>get_job</code> · <code>cancel_job</code></span><p>Status and reply of a running task, and a way to stop it along with anything it started.</p></div>
+      <div class="tool"><span><code>list_dir</code> · <code>read_file</code> · <code>git_log</code></span><p>Browse and read project files and repos. Secrets such as .env files and keys are never shown.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block alt" id="dashboard">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Dashboard</p>
+      <h2>See and control everything from localhost.</h2>
+      <p>The dashboard runs in your browser on this computer only. It is never reachable through the tunnel.</p>
+    </div>
+    <div class="dash">
+      <div class="bar"><i></i><i></i><i></i><span>localhost:8788</span></div>
+      <img src="images/dashboard-activity.png" width="1280" height="860" loading="lazy" style="display:block;width:100%;height:auto" alt="DeskBridge dashboard showing live activity: Claude, ChatGPT and Cursor searching sessions, reading files and sending a task, each with its result">
+    </div>
+  </div>
+</section>
+
+<section class="block" id="security">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Security</p>
+      <h2>Whoever holds a token can act on your machine. So the defaults are strict.</h2>
+    </div>
+    <div class="grid2 grid3">
+      <div class="card"><h3>OAuth with PKCE</h3><p>The sign-in AI apps expect. Tokens are stored hashed, expire after an hour and rotate on refresh.</p></div>
+      <div class="card"><h3>Approved apps only</h3><p>Sign-in codes go only to the AI apps you turned on, so a stranger cannot connect their own client.</p></div>
+      <div class="card"><h3>Allowed folders only</h3><p>Paths are resolved to their real location. Symlinks that lead outside are refused.</p></div>
+      <div class="card"><h3>Secrets stay hidden</h3><p>.env files, keys, .ssh, .aws and credential files are never listed or read.</p></div>
+      <div class="card"><h3>Audit log</h3><p>Every tool call is logged locally with time, tool, arguments, app and result.</p></div>
+      <div class="card"><h3>Revoke any time</h3><p>Cut off one app or all of them from the dashboard, even while the server runs.</p></div>
+    </div>
+    <p class="note">Sending tasks runs a coding agent on your machine, so it is off until you turn it on. Jobs use the agent's own permission mode, stop after a time limit, and run only in allowed folders.</p>
+  </div>
+</section>
+
+<section class="block alt" id="compare">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">How it compares</p>
+      <h2>Other tools reach part of this.</h2>
+    </div>
+    <div class="scroll">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col" class="us">DeskBridge</th><th scope="col">Desktop Commander</th><th scope="col">supergateway + tunnel</th><th scope="col">Local Commander</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Use from the Claude phone app</th><td class="us">Yes</td><td>No, runs beside Claude Desktop</td><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Reads coding-agent sessions</th><td class="us">Yes</td><td>No</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Sends tasks into a session</th><td class="us">Yes</td><td>No</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Login built in</th><td class="us">Yes, OAuth</td><td>Not needed (local)</td><td>You add it</td><td>Yes</td></tr>
+          <tr><th scope="row">Traffic goes through</th><td class="us">Your own tunnel</td><td>Nowhere</td><td>Your own tunnel</td><td>Their server</td></tr>
+          <tr><th scope="row">Price</th><td class="us">Free, MIT</td><td>Free</td><td>Free</td><td>Free tier, then paid</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">If you only want Claude to run commands on the machine it is sitting on, Desktop Commander is the better fit. DeskBridge is for reaching your machines from somewhere else, starting with your coding-agent sessions.</p>
+  </div>
+</section>
+
+<section class="block" id="install">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Quickstart</p>
+      <h2>Install and connect.</h2>
+      <p>Needs Node.js 20 or later. For a fixed URL, a domain on Cloudflare; DeskBridge downloads <code>cloudflared</code> for you.</p>
+    </div>
+    <div class="quick">
+<pre class="code"><span class="c"># try it: start the server and open the dashboard</span>
+npx deskbridge
+
+<span class="c"># keep it: install, then start it at login</span>
+npm install -g deskbridge
+deskbridge install
+
+<span class="c"># optional: your own fixed address (domain on Cloudflare)</span>
+deskbridge tunnel bridge.example.com</pre>
+      <ol>
+        <li><b>Choose folders.</b> In the dashboard, pick the project folders the AI may see. Keep the list short.</li>
+        <li><b>Set a password.</b> You enter it once when an AI app connects.</li>
+        <li><b>Add the connector.</b> In Claude: Settings, Connectors, Add custom connector, then paste <code>https://bridge.example.com/mcp</code>. ChatGPT and Cursor take the same URL.</li>
+        <li><b>Ask.</b> "List my recent sessions" is a good first test.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="block alt" id="faq">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">FAQ</p>
+      <h2>Questions people ask.</h2>
+    </div>
+    <div class="faq">
+      <details><summary>What is DeskBridge?</summary><p>A free, open-source MCP server that runs on your own computer. You add its URL to an AI app such as Claude, ChatGPT or Cursor, sign in once, and that AI can read your coding-agent sessions and project folders, search them, and send tasks into a session.</p></details>
+      <details><summary>What is MCP?</summary><p>The Model Context Protocol is an open standard that lets AI apps call tools on other systems. Claude, ChatGPT, Cursor and many other apps can connect to remote MCP servers, which is how they reach DeskBridge.</p></details>
+      <details><summary>Which AI apps can connect?</summary><p>Any app that supports remote MCP servers with OAuth sign-in, including Claude on the web, desktop and phone, ChatGPT and Cursor. You choose which apps are allowed in the dashboard.</p></details>
+      <details><summary>Which coding agents does it read?</summary><p>Claude Code, Codex and Gemini CLI. It lists their sessions, shows the recent messages of one, searches across all of them, and can run a new message in a session headless and return the reply.</p></details>
+      <details><summary>Does my code go through someone else's server?</summary><p>No. DeskBridge runs on your machine and is reached through your own Cloudflare Tunnel. Only the AI app you connected receives the results of the tools it calls.</p></details>
+      <details><summary>Do I need my own domain?</summary><p>No. A tunnel on your own domain gives a fixed URL, which suits a connector you keep added. Without a domain you can start a quick tunnel to try it, though its URL changes when it restarts.</p></details>
+      <details><summary>What stops someone else from connecting?</summary><p>Every connection needs your password through OAuth, sign-in codes only go to the AI apps you approved, and you can revoke any app from the dashboard. The dashboard itself is only reachable on your computer.</p></details>
+      <details><summary>Can it change files or run commands?</summary><p>Only through <code>send_to_session</code>, which is off until you turn it on. Jobs run your coding agent with the permission mode you set, in allowed folders only, with a time limit.</p></details>
+      <details><summary>How is it different from Desktop Commander?</summary><p>Desktop Commander gives Claude Desktop the terminal and files of the computer it runs on. DeskBridge is for reaching your computer from somewhere else, such as the Claude phone app, and it reads and drives your coding-agent sessions.</p></details>
+      <details><summary>Is it free?</summary><p>Yes. It is MIT licensed and runs on Mac, Windows and Linux.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Your sessions, reachable from any AI.</h2>
+    <div class="cta">
+      <div class="cmd"><span><span class="p">$</span> npx deskbridge</span><button type="button" data-copy="npx deskbridge">Copy</button></div>
+      <a class="btn btn-dark" href="https://github.com/ashwinsingh2007/deskbridge">Star on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="by">DeskBridge is open source and built by <a href="https://dataotto.com/products">DataOtto</a>.</span>
+    <a href="https://github.com/ashwinsingh2007/deskbridge">GitHub</a>
+    <a href="https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/ashwinsingh2007/deskbridge/issues">Issues</a>
+    <a href="https://dataotto.com">dataotto.com</a>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(b.dataset.copy).then(function () {
+        var t = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = t; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>
