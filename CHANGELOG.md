@@ -2,6 +2,23 @@
 
 Notable changes to DeskBridge are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- "Your own address" setup shows the domain you picked at the Cloudflare login and suggests a free, friendly address in it, such as `brave-falcon.example.com`. You can edit it, and DeskBridge says right away if a name is in use.
+- If the browser doesn't open for the Cloudflare login, the dashboard (and `deskbridge tunnel`) shows the login link.
+- The connector URL appears with a copy button as soon as the computer is online.
+- README: prerequisites, the new setup step by step, and "Add a second computer".
+
+### Changed
+
+- Each computer gets its own tunnel, named like `deskbridge-my-laptop-3fa9c1`, so a second computer on the same Cloudflare account no longer takes over the first one's. Existing setups keep their tunnel and address.
+
+### Fixed
+
+- Setup no longer overwrites existing DNS records. The only record it can move is one that points to another DeskBridge tunnel made on the same computer, and only after you confirm.
+
 ## 0.3.2 - 2026-12-22
 
 ### Added

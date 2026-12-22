@@ -11,7 +11,7 @@ import { loadConfig, patchConfigFile, loadDotEnv } from './config.js';
 import { AuthStore, hashPassword } from './auth.js';
 import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
-import { TunnelManager } from './tunnel.js';
+import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
 import { install, uninstall } from './service.js';
 import { VERSION } from './version.js';
 import { runCommand, watchCommand, approvalsCommand } from './watch.js';
@@ -111,7 +111,7 @@ async function tunnel(arg?: string) {
     console.log('Quick tunnel on. The address changes each time DeskBridge restarts, so AI apps must reconnect then.');
     return;
   }
-  if (!arg || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(arg)) throw new Error('Usage: deskbridge tunnel bridge.example.com  (or: deskbridge tunnel quick)');
+  if (!arg?.includes('.')) throw new Error('Usage: deskbridge tunnel bridge.example.com  (or: deskbridge tunnel quick)');
   const tm = new TunnelManager(cfg.dataDir, cfg.port);
   if (!tm.bin(cfg.tunnel)) {
     console.log('Downloading cloudflared from Cloudflare…');
@@ -119,11 +119,30 @@ async function tunnel(arg?: string) {
   }
   if (!tm.loggedIn()) {
     console.log('Opening Cloudflare in your browser. Pick the domain for this hostname.');
+    let shown = false;
+    tm.on('state', (st: TunnelState) => {
+      if (!st.loginUrl || shown) return;
+      shown = true;
+      console.log(`If the browser did not open, go to:\n  ${st.loginUrl}`);
+    });
     await tm.login(cfg.tunnel);
   }
-  await tm.setup({ ...cfg.tunnel, hostname: arg.toLowerCase() });
-  patchConfigFile({ tunnel: { mode: 'named', hostname: arg.toLowerCase() } });
-  console.log(`Tunnel ready: https://${arg}/mcp\nRestart DeskBridge (or run "deskbridge start") to use it.`);
+  const settings = { ...cfg.tunnel, hostname: arg };
+  const made = await tm.setup(settings).catch(async (e) => {
+    if (!(e instanceof TunnelError) || e.code !== 'confirm_overwrite') throw e;
+    console.log(e.message);
+    if (!process.stdin.isTTY || !(await askYes('Move it? [y/N] '))) throw new Error('Nothing was changed.');
+    return tm.setup(settings, true);
+  });
+  patchConfigFile({ tunnel: { mode: 'named', ...made } });
+  console.log(`Tunnel ready: https://${made.hostname}/mcp\nRestart DeskBridge (or run "deskbridge start") to use it.`);
+}
+
+async function askYes(question: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await new Promise<string>((res) => rl.question(question, res));
+  rl.close();
+  return /^y(es)?$/i.test(answer.trim());
 }
 
 /**

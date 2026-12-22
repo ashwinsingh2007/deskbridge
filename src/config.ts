@@ -34,6 +34,9 @@ export const DEFAULT_DENY = [
   'settings.local.json',
 ];
 
+/** Every tunnel had this name up to 0.3.2, and the config did not record it. */
+export const LEGACY_TUNNEL_NAME = 'deskbridge';
+
 const AgentSchema = z.object({
   enabled: z.boolean().default(true),
   /** Command to run; a bare name is looked up on PATH. */
@@ -106,12 +109,12 @@ const ConfigSchema = z.object({
       mode: z.enum(['none', 'quick', 'named']).default('none'),
       /** named mode: e.g. bridge.example.com */
       hostname: z.string().optional(),
-      /** named mode: tunnel name in your Cloudflare account */
-      name: z.string().default('deskbridge'),
+      /** named mode: tunnel name in your Cloudflare account. Setup picks one unique to this computer. */
+      name: z.string().min(1).optional(),
       /** Path to cloudflared; found automatically when left out. */
       bin: z.string().optional(),
     })
-    .default({ mode: 'none', name: 'deskbridge' }),
+    .default({ mode: 'none' }),
   /** Access token lifetime in seconds. */
   accessTokenTtl: z.number().int().positive().default(3600),
   /** Refresh token lifetime in seconds. */
@@ -128,6 +131,8 @@ export function configPath(): string {
 function finish(cfg: z.infer<typeof ConfigSchema>): Config {
   cfg.allowedRoots = cfg.allowedRoots.map((r) => resolve(expandHome(r)));
   cfg.dataDir = resolve(expandHome(cfg.dataDir));
+  // An address without a name was set up by 0.3.2 or earlier: keep running that tunnel.
+  if (cfg.tunnel.hostname) cfg.tunnel.name ??= LEGACY_TUNNEL_NAME;
   cfg.publicUrl = (cfg.publicUrl ?? `http://localhost:${cfg.port}`).replace(/\/+$/, '');
   return cfg as Config & { publicUrl: string };
 }

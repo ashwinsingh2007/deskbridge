@@ -129,9 +129,9 @@ AI apps run in the cloud and can't reach `localhost`, so DeskBridge needs a publ
 | | Your own address (recommended) | Quick test address |
 | --- | --- | --- |
 | Looks like | `https://your-tunnel.example.com` | `https://random-words.trycloudflare.com` |
-| Needs | A domain on Cloudflare | Nothing |
+| Needs | A free Cloudflare account and a domain on it | Nothing |
 | Changes | Never | On every restart, so you reconnect the app |
-| Setup | Download `cloudflared`, log in to Cloudflare, connect: one button each | One button |
+| Setup | Download `cloudflared`, log in to Cloudflare, connect: one button each. DeskBridge suggests a free address and creates the tunnel and DNS record | One button |
 
 From a terminal instead: `deskbridge tunnel your-tunnel.example.com` or `deskbridge tunnel quick`. For every step, including running `cloudflared` yourself, see [Connect through Cloudflare Tunnel](#connect-through-cloudflare-tunnel).
 
@@ -161,23 +161,50 @@ Switch the app on first in the dashboard (Connected apps → Which apps may conn
 
 This tutorial puts DeskBridge on your own address, for example `https://bridge.example.com`, so Claude and other AI apps can reach it from anywhere. Cloudflare Tunnel makes an outgoing connection from your computer to Cloudflare, so you don't open any port on your router, and the address never changes.
 
-### What you need
+### Prerequisites
+
+For your own address you need:
 
 - A free [Cloudflare account](https://dash.cloudflare.com/sign-up).
-- A domain whose DNS is on Cloudflare (its nameservers point to Cloudflare). A subdomain such as `bridge.example.com` is enough; the rest of the domain keeps working as before.
+- A domain added to Cloudflare: its nameservers point to Cloudflare, and the Cloudflare dashboard shows it as **Active**. DeskBridge uses one subdomain, such as `brave-falcon.example.com`; the rest of the domain keeps working as before.
 - DeskBridge installed, with a password and at least one shared folder (steps 1 and 2 above).
-- A subdomain that isn't in use yet. Don't reuse a name that already has a DNS record.
+
+You do **not** need to create a DNS record or a tunnel by hand. DeskBridge creates both.
+
+No domain? The quick test address needs neither an account nor a domain, but it changes on every restart.
 
 ### The easy way: let DeskBridge run the tunnel
 
-In the dashboard, open the setup guide's "Put the computer online" step and choose your own address. Or from a terminal:
+In the dashboard, open the setup guide's "Go online" step and choose **Your own address**.
+
+1. **Download `cloudflared`.** Click **Download**. This is Cloudflare's official connector program; if you already have it, DeskBridge uses yours.
+2. **Log in to Cloudflare.** Click **Log in** and Cloudflare opens in your browser. If it doesn't open, click the **Open the Cloudflare login page** link that appears under the step.
+3. **Pick your domain** on Cloudflare's page and authorize it, then go back to the dashboard. It shows the domain you picked.
+4. **Choose the address.** DeskBridge suggests a free one with a friendly name, such as `brave-falcon.example.com`. Click **Suggest another** for a different one, or type your own; DeskBridge tells you if it's already in use.
+5. **Connect.** DeskBridge checks the name again, creates a tunnel for this computer (named like `deskbridge-my-laptop-3fa9c1`), adds the DNS record and starts the tunnel.
+6. **Copy the MCP URL**, for example `https://brave-falcon.example.com/mcp`.
+7. **Add it to Claude** as a custom connector: see [step 4 of the setup](#4-add-the-connector-to-claude).
+
+DeskBridge never replaces a DNS record that something else uses. The one record it can move is one that points to another DeskBridge tunnel made on the same computer, and it asks you first.
+
+Or from a terminal, with a name you choose:
 
 ```sh
-deskbridge tunnel bridge.example.com
+deskbridge tunnel brave-falcon.example.com
 deskbridge install                   # start DeskBridge, and with it the tunnel, at login
 ```
 
-DeskBridge downloads `cloudflared` if it isn't installed, opens Cloudflare in your browser so you can log in and pick the domain, creates a tunnel named `deskbridge`, points `bridge.example.com` at it, and keeps the tunnel running while DeskBridge runs. It replaces any existing DNS record with that exact name, so use a new subdomain. Then skip to [step 8](#8-check-it-from-outside).
+The tunnel runs while DeskBridge runs. To check it, skip to [step 8](#8-check-it-from-outside).
+
+### Add a second computer
+
+Each computer gets its own tunnel and its own address, on the same Cloudflare account and domain:
+
+1. Install DeskBridge on the second computer and follow the same steps. Log in to the same Cloudflare account and pick the same domain.
+2. Keep the suggested address or type another unused one, for example `calm-otter.example.com`. The first computer's address shows as already in use, and its tunnel is left alone.
+3. Add the second address to Claude as another custom connector, with a name that tells the two apart.
+
+Set up the second computer from scratch: don't copy `~/.deskbridge` or `~/.cloudflared` to it, because they hold the first computer's tunnel and sign-ins.
 
 ### The manual way: run cloudflared yourself
 
@@ -204,7 +231,7 @@ A browser window opens. Pick the domain you want to use. This saves a certificat
 cloudflared tunnel create deskbridge
 ```
 
-This prints the tunnel's ID and saves its credentials to `~/.cloudflared/<TUNNEL-ID>.json`. Keep that file private: anyone who has it can run your tunnel.
+On a second computer, use a different tunnel name. This prints the tunnel's ID and saves its credentials to `~/.cloudflared/<TUNNEL-ID>.json`. Keep that file private: anyone who has it can run your tunnel.
 
 #### 4. Point a subdomain at the tunnel
 
@@ -283,6 +310,8 @@ Follow [step 4 of the setup](#4-add-the-connector-to-claude) with `https://bridg
 | Cloudflare error 1033 | The tunnel isn't connected. Run `cloudflared tunnel info deskbridge`; if it shows no connections, start it (`cloudflared tunnel run deskbridge`, or check the service). |
 | 502 Bad Gateway | The tunnel is up but can't reach DeskBridge. Make sure DeskBridge is running and the port in `config.yml` matches DeskBridge's port (8787 by default). |
 | `route dns` says the record already exists | That name is taken. Pick another subdomain, or remove the old record in the Cloudflare dashboard only if you're sure nothing uses it. |
+| The dashboard says the address is already in use | It has a DNS record in Cloudflare, perhaps for your other computer. Click **Suggest another** or type an unused name. |
+| The address must end in another domain | The Cloudflare login covers one domain. To use a different one, move `~/.cloudflared/cert.pem` somewhere else, reload the dashboard and log in again. |
 | The name doesn't resolve | Check that the domain's nameservers are Cloudflare's, and give a new record a few minutes. `dig bridge.example.com` should return Cloudflare addresses. |
 | `/healthz` works but Claude can't connect, or you get a 403 | DeskBridge doesn't know its public address. Set `publicUrl` (step 6) and restart DeskBridge. |
 | Two tunnels fight over the same name | Use one way, not both. With your own `cloudflared`, set `"tunnel": { "mode": "none" }` in DeskBridge's config. |

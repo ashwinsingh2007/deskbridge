@@ -7,6 +7,7 @@ import { expandHome } from './config.js';
 import { hashPassword } from './auth.js';
 import { KNOWN_APPS } from './apps.js';
 import { VERSION, PKG_ROOT } from './version.js';
+import { TunnelError } from './tunnel.js';
 import type { Runtime } from './runtime.js';
 
 /** Shown when the browser has no valid dashboard key. Explains how to get in, nothing more. */
@@ -74,7 +75,8 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       const out = await fn(req, res);
       if (!res.headersSent) res.json(out ?? { ok: true });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+      const code = err instanceof TunnelError ? err.code : undefined;
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err), code });
     }
   };
 
@@ -190,13 +192,16 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
   );
   api.post('/tunnel/install', wrap(async () => ({ path: await rt.tunnel.install() })));
   api.post('/tunnel/login', wrap(async () => (await rt.tunnel.login(rt.cfg.tunnel), { ok: true })));
+  // The domain picked at login, and a free name in it.
+  api.get('/tunnel/suggest', wrap(() => rt.tunnel.suggest(rt.cfg.tunnel)));
+  api.post('/tunnel/check', wrap((req) => rt.tunnel.check(rt.cfg.tunnel, String(req.body?.hostname ?? ''))));
   api.post(
     '/tunnel/setup',
     wrap(async (req) => {
-      const hostname = String(req.body?.hostname ?? '').trim().toLowerCase();
-      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(hostname)) throw new Error('Enter a hostname, e.g. bridge.example.com');
-      await rt.tunnel.setup({ ...rt.cfg.tunnel, hostname });
-      rt.apply({ tunnel: { mode: 'named', hostname } });
+      const made = await rt.tunnel.setup({ ...rt.cfg.tunnel, hostname: String(req.body?.hostname ?? '') }, req.body?.confirmOverwrite === true);
+      rt.apply({ tunnel: { mode: 'named', ...made } });
+      // Same settings as before: apply() left the tunnel alone, so bring it back if it was down.
+      if (['off', 'error'].includes(rt.tunnel.state.status)) rt.tunnel.start(rt.cfg.tunnel);
       return state();
     }),
   );
