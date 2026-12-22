@@ -1,5 +1,5 @@
 {
-  "name": "deskbridge",
+  "name": "deskbridge-cli",
   "version": "0.3.0",
   "description": "Connect any AI to the AI on any of your machines. Self-hosted MCP server: Claude (phone or desktop), ChatGPT, Cursor or an agent on a server can search, read and message your Claude Code, Codex and Gemini CLI sessions, live in an open terminal, and answer their questions and permission prompts remotely, over your own Cloudflare Tunnel.",
   "keywords": [
@@ -58,6 +58,7 @@
     "dist/**/*.js",
     "dashboard",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {

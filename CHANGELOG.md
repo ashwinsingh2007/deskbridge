@@ -11,21 +11,34 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ## 0.3.0 - 2026-12-22
 
-First version prepared for npm.
+First release on npm, as `deskbridge-cli`. The command it installs is still `deskbridge`.
+
+```sh
+npx deskbridge-cli
+npm install -g deskbridge-cli
+```
 
 ### Added
 
-- `deskbridge claude`: messages from a connected app arrive live in an open Claude Code session.
-- `list_pending` and `answer_question`: see and answer a live session's questions and permission prompts remotely.
-- Live runs over the Agent Client Protocol (beta), with approvals from the phone or a terminal: `deskbridge run`, `watch`, `approvals` and `approve`.
-- `send.markDestructive` setting to choose whether `send_to_session` and `cancel_job` are marked destructive.
-
-### Changed
-
-- The dashboard stays signed in across restarts.
-- Background jobs survive a DeskBridge restart.
-- The same task sent twice within five minutes is not started twice.
+- `deskbridge claude` starts Claude Code so DeskBridge can deliver messages into the open session live, in the terminal you are already using.
+- Answer a live session's questions (AskUserQuestion) and permission prompts from anywhere with the `list_pending` and `answer_question` tools. You can pick an option by number or label, or type your own answer.
+- Live runs over ACP with remote approvals: `deskbridge run`, `watch`, `approvals` and `approve`, plus the `run_agent`, `get_run`, `list_approvals`, `answer_approval` and `cancel_run` tools.
+- `list_sessions` and `get_session_context` show which sessions are live, whether they take messages, and whether one is waiting for you.
+- A dashboard setting controls whether `send_to_session` and `cancel_job` are marked destructive.
+- Jobs survive a DeskBridge restart.
 
 ### Fixed
 
-- Sign-in no longer gets stuck when redirecting back to the AI app.
+- Signing in no longer gets stuck after you press Allow. The CSP now allows the app's callback.
+- The dashboard key survives restarts, and an old link shows a friendly page.
+- The same task sent twice within five minutes runs once.
+- `deskbridge claude` keeps running if the control socket can't open. It prints a note and turns off answering from the phone for that session.
+
+## 0.2.0
+
+- Works with any AI app (Claude, ChatGPT, Cursor, agents) and any local AI tool (Claude Code, Codex CLI, Gemini CLI).
+- Local web dashboard with a step-by-step setup guide.
+
+## 0.1.0
+
+- First version: a remote MCP server for local Claude Code sessions over a Cloudflare Tunnel.

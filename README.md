@@ -2,7 +2,7 @@
 
 Connect any AI to the AI on any of your machines.
 
-[![npm](https://img.shields.io/npm/v/deskbridge?color=2547D0)](https://www.npmjs.com/package/deskbridge)
+[![npm](https://img.shields.io/npm/v/deskbridge-cli?color=2547D0)](https://www.npmjs.com/package/deskbridge-cli)
 [![CI](https://github.com/ashwinsingh2007/deskbridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ashwinsingh2007/deskbridge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
@@ -19,18 +19,18 @@ If the session is open in a terminal, the message shows up there live, and when 
 ## Quick start
 
 ```sh
-npx deskbridge                       # starts DeskBridge and opens the setup guide
+npx deskbridge-cli                   # starts DeskBridge and opens the setup guide
 ```
 
 The guide in your browser takes four steps: set a password, choose folders, put the computer online, and add the connector to Claude. Then, to keep it running:
 
 ```sh
-npm install -g deskbridge
+npm install -g deskbridge-cli
 deskbridge install                   # start at login (macOS, Linux, Windows)
 deskbridge claude                    # use Claude Code as usual, now reachable live
 ```
 
-You need Node.js 20 or later. For a fixed address you also need a domain on Cloudflare; without one, the guide offers a free quick address.
+The npm package is `deskbridge-cli`; the command it installs is `deskbridge`. You need Node.js 20 or later. For a fixed address you also need a domain on Cloudflare; without one, the guide offers a free quick address.
 
 ![Setup guide: putting the computer online](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-setup-3.png)
 
@@ -121,8 +121,8 @@ Gemini CLI speaks ACP itself. Claude Code and Codex go through their ACP adapter
 ### 1. Install and start
 
 ```sh
-npx deskbridge                       # try it
-npm install -g deskbridge            # or keep it
+npx deskbridge-cli                   # try it
+npm install -g deskbridge-cli        # or keep it
 deskbridge install                   # start at login: launchd, systemd --user or Task Scheduler
 ```
 
