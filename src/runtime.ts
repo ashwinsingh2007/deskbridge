@@ -62,7 +62,7 @@ export class Runtime {
     const sessions = new SessionStore(adapters, policy);
     this.jobs.opts = this.cfg.send;
     this.acp.specs = acpSpecs(this.cfg);
-    this.acp.opts = { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent };
+    this.acp.opts = { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent, mode: this.cfg.send.liveMode };
     if (this.search) this.search.store = sessions;
     else this.search = new SearchIndex(this.cfg.dataDir, sessions);
     this.deps = {

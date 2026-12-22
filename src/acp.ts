@@ -92,7 +92,7 @@ export class AcpManager extends EventEmitter {
   constructor(
     dataDir: string,
     public specs: AcpAgentSpec[],
-    public opts: { permissionTimeoutMinutes: number; maxConcurrent: number },
+    public opts: { permissionTimeoutMinutes: number; maxConcurrent: number; mode?: string },
   ) {
     super();
     this.dir = join(dataDir, 'runs');
@@ -253,11 +253,21 @@ export class AcpManager extends EventEmitter {
           clientInfo: { name: 'deskbridge', version: VERSION },
         });
         let sessionId: string;
+        let modes: acp.SessionModeState | null | undefined;
         if (req.sessionId && init.agentCapabilities?.loadSession) {
-          await ctx.request(acp.methods.agent.session.load, { sessionId: req.sessionId, cwd: req.cwd, mcpServers: [] });
+          modes = (await ctx.request(acp.methods.agent.session.load, { sessionId: req.sessionId, cwd: req.cwd, mcpServers: [] }))?.modes;
           sessionId = req.sessionId;
         } else {
-          sessionId = (await ctx.request(acp.methods.agent.session.new, { cwd: req.cwd, mcpServers: [] })).sessionId;
+          const r = await ctx.request(acp.methods.agent.session.new, { cwd: req.cwd, mcpServers: [] });
+          sessionId = r.sessionId;
+          modes = r.modes;
+        }
+        // Pick the agent's own mode that matches DeskBridge's setting, so approvals come to us
+        // instead of following whatever the user's local settings say.
+        const want = this.opts.mode === 'ask' || !this.opts.mode ? ['default', 'ask'] : [this.opts.mode];
+        const mode = modes?.availableModes?.find((m) => want.includes(m.id));
+        if (mode && mode.id !== modes?.currentModeId) {
+          await ctx.request(acp.methods.agent.session.setMode, { sessionId, modeId: mode.id }).catch(() => {});
         }
         this.setStatus(live, 'running', { sessionId });
         this.event(run.runId, { kind: 'log', text: `${spec.label} session ${sessionId}${req.sessionId && sessionId === req.sessionId ? ' (continued)' : ''}` });

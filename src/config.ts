@@ -88,10 +88,12 @@ const ConfigSchema = z.object({
       maxBudgetUsd: z.number().positive().optional(),
       /** A session written to within this many seconds counts as open, and is forked instead. */
       openSessionSeconds: z.number().int().nonnegative().default(120),
+      /** Live (ACP) runs: ask = every risky step waits for your answer; or the agent's own modes. */
+      liveMode: z.enum(['ask', 'acceptEdits', 'plan', 'bypassPermissions']).default('ask'),
       /** Live (ACP) runs: how long a permission request waits for an answer before it is denied. */
       approvalTimeoutMinutes: z.number().positive().default(15),
     })
-    .default({ enabled: false, permissionMode: 'acceptEdits', allowedTools: [], timeoutMinutes: 30, maxConcurrent: 3, openSessionSeconds: 120, approvalTimeoutMinutes: 15 }),
+    .default({ enabled: false, permissionMode: 'acceptEdits', allowedTools: [], timeoutMinutes: 30, maxConcurrent: 3, openSessionSeconds: 120, liveMode: 'ask', approvalTimeoutMinutes: 15 }),
   /** How AI apps reach this computer. */
   tunnel: z
     .object({
