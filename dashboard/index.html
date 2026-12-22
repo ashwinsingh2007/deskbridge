@@ -81,6 +81,9 @@ main{max-width:1040px;margin:0 auto;padding:28px 24px 80px}
 .checks li.done .ic{background:var(--ok);color:#fff}
 .checks li .t{flex:1}
 .checks li .t span{display:block;font-size:13px;color:var(--muted)}
+.checks li:has(>.in){flex-wrap:wrap}
+.checks .in{flex:0 0 100%;min-width:0}
+.checks .in:empty{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
 .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -357,13 +360,13 @@ function stepOnline() {
     <ul class="checks">
       <li class="${t.cloudflared ? 'done' : ''}"><span class="ic">${t.cloudflared ? '✓' : '1'}</span><div class="t">Cloudflare's connector program<span>${t.cloudflared ? 'Ready on this computer.' : 'A small official program from Cloudflare. About 40 MB.'}</span></div>${t.cloudflared ? '' : '<button class="btn sm primary" id="cfInstall">Download</button>'}</li>
       <li class="${t.loggedIn ? 'done' : ''}"><span class="ic">${t.loggedIn ? '✓' : '2'}</span><div class="t">Log in to Cloudflare<span id="loginText">${loginText}</span></div>${t.loggedIn ? '' : `<button class="btn sm ${t.cloudflared ? 'primary' : ''}" id="cfLogin" ${t.cloudflared && !t.loggingIn ? '' : 'disabled'}>${t.loggingIn ? '<span class="spin"></span>Waiting…' : 'Log in'}</button>`}</li>
-      <li class="${online() && S.tunnel.mode === 'named' ? 'done' : ''}"><span class="ic">${online() && S.tunnel.mode === 'named' ? '✓' : '3'}</span><div class="t">Connect an address<span>${t.loggedIn ? 'DeskBridge creates the address and points it at this computer.' : 'DeskBridge suggests a free address after you log in.'}</span></div></li>
-    </ul>
-    ${t.loggedIn ? `<label class="field" for="host">Address for this computer</label>
+      <li class="${online() && S.tunnel.mode === 'named' ? 'done' : ''}"><span class="ic">${online() && S.tunnel.mode === 'named' ? '✓' : '3'}</span><div class="t">Connect an address<span>${t.loggedIn ? 'DeskBridge creates the address and points it at this computer.' : 'DeskBridge suggests a free address after you log in.'}</span></div>
+    <div class="in">${t.loggedIn ? `<label class="field" for="host">Address for this computer</label>
     <div class="row"><input type="text" id="host" value="${esc(hostValue())}" placeholder="${addr.loading ? 'Finding a free name…' : `bridge.${esc(addr.zone || 'yourdomain.com')}`}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hostMsg">
       <button class="btn" id="hostSuggest">Suggest another</button>
       <button class="btn primary" id="cfConnect" ${addr.connecting ? 'disabled' : ''}>${addr.connecting ? '<span class="spin"></span>Connecting…' : S.tunnel.mode === 'named' ? 'Reconnect' : 'Connect'}</button></div>
-    <div class="small muted" id="hostMsg" role="status" style="margin-top:6px"></div>` : ''}`;
+    <div class="small muted" id="hostMsg" role="status" style="margin-top:6px"></div>` : ''}${statusBox}</div></li>
+    </ul>`;
   const quick = `
     <p class="muted" style="margin:14px 0 0">You get a free random address like <code>something.trycloudflare.com</code>. No account needed. It changes every time DeskBridge restarts, and then you need to add the connector to Claude again. Good for trying it out.</p>
     <ul class="checks">
@@ -376,8 +379,7 @@ function stepOnline() {
     <button class="choice ${mode === 'named' ? 'on' : ''}" data-pick="named"><span class="badge">RECOMMENDED</span><b>Your own address</b><span class="muted small">Like bridge.yourdomain.com. Never changes. Needs a domain on Cloudflare.</span></button>
     <button class="choice ${mode === 'quick' ? 'on' : ''}" data-pick="quick"><b>Quick test address</b><span class="muted small">Free and instant, no account. Changes on every restart.</span></button>
   </div>
-  ${mode === 'named' ? named : quick}
-  ${statusBox}
+  ${mode === 'named' ? named : quick + statusBox}
   ${footer(2, online() ? 'Continue' : 'Skip for now', online())}`;
 }
 
