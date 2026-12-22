@@ -1,201 +1,244 @@
 # DeskBridge
 
-Bridge any AI to the computers on your desk.
+Talk to the AI coding sessions on your computer from your phone, or from any AI app.
 
 [![npm](https://img.shields.io/npm/v/deskbridge?color=2547D0)](https://www.npmjs.com/package/deskbridge)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
 ![macOS · Linux · Windows](https://img.shields.io/badge/os-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-2547D0)
 
-DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server. It runs on your computer and lets Claude, ChatGPT, Cursor or any other MCP client reach the work on that computer: your Claude Code, Codex and Gemini CLI sessions, and the project folders you choose to share. You can ask from your phone which session dealt with something, read what was said, or send a task into a session and get the reply back.
-
-It sits behind your own Cloudflare Tunnel and an OAuth sign-in that only the AI apps you approve can use. A dashboard on localhost shows every question asked and lets you change anything.
-
-![How DeskBridge works](docs/images/how-it-works.svg)
-
-## What you can ask
-
-From the Claude app on your phone, or any connected AI:
+DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server. You run it on the computer where you code, and add it to Claude (or ChatGPT, Cursor, or any MCP client) as a custom connector. From then on you can ask, from anywhere:
 
 - "Which of my sessions worked on the Razorpay webhook retries?"
-- "What did I decide in that session? Summarise the last few messages."
+- "What did I decide in that session?"
 - "Send this to that session: add a test for the dead-letter table."
-- "What changed in the billing-service repo today?"
-- "Read `src/pricing/plans.ts` and tell me which plan is the default."
 
-The AI calls `search_sessions`, `get_session_context`, `send_to_session`, `git_log` and `read_file` for you. DeskBridge tells each AI app how to use the tools when it connects, so you don't have to.
+It reads your Claude Code, Codex and Gemini CLI sessions and the project folders you share, and it can send a task into a session and bring the reply back. If the session is open in a terminal, the message shows up there live.
 
 ## Quick start
 
-You need Node.js 20 or later.
-
 ```sh
-npx deskbridge
+npx deskbridge                       # starts DeskBridge and opens the setup guide
 ```
 
-This starts DeskBridge and opens the dashboard. In the dashboard:
-
-1. Set a password. AI apps ask for it once when you connect them.
-2. Share a folder, for example `~/Projects`. AI apps can't see anything outside the folders you share.
-3. Turn on a tunnel so your phone and the web can reach this computer:
-   - Quick: a free `trycloudflare.com` address, no account needed. It changes each time DeskBridge restarts, so you reconnect your AI apps after a restart.
-   - Your domain: a fixed address like `bridge.example.com`, for any domain on Cloudflare. The dashboard downloads `cloudflared`, opens the Cloudflare login and sets up DNS for you.
-4. Copy the connector URL and add it to your AI app (below).
-
-To keep it running, install it and start it at login:
+The guide in your browser takes four steps: set a password, choose folders, put the computer online, and add the connector to Claude. Then, to keep it running:
 
 ```sh
 npm install -g deskbridge
-deskbridge install
+deskbridge install                   # start at login (macOS, Linux, Windows)
+deskbridge claude                    # use Claude Code as usual, now reachable live
 ```
 
-This uses launchd on macOS, a systemd user service on Linux, and Task Scheduler on Windows.
+You need Node.js 20 or later. For a fixed address you also need a domain on Cloudflare; without one, the guide offers a free quick address.
 
-### Connect an AI app
+![Setup guide: putting the computer online](docs/images/dashboard-setup-3.png)
 
-| App | Where to add it |
+## The problem
+
+Planning often happens away from the desk, in the Claude app or by voice on the phone. The code, and the Claude Code session that knows all about it, stay on your laptop. Every switch means explaining the same context again, and there is no way to tell the session at your desk "do this next" from your phone. DeskBridge closes that gap without sending your code to a third-party service.
+
+## How it works
+
+![How DeskBridge works](docs/images/how-it-works.svg)
+
+1. You add one URL, such as `https://your-tunnel.example.com/mcp`, to your AI app as a custom connector. The app talks MCP to it.
+2. A Cloudflare Tunnel carries those requests to your computer. Your computer connects out to Cloudflare, so no router port is opened.
+3. DeskBridge checks the sign-in (OAuth, approved apps only), then answers with the tools below. It only sees inside the folders you share.
+
+### How sessions are found
+
+DeskBridge reads the session files each tool already keeps. You don't need to start sessions in any special way to have them listed and searchable.
+
+| Tool | Sessions read from | Status |
+| --- | --- | --- |
+| Claude Code | `~/.claude/projects` | Stable |
+| Codex CLI | `~/.codex/sessions` | Beta |
+| Gemini CLI | `~/.gemini/tmp` | Beta |
+
+Only sessions whose working folder is inside a shared folder are shown. `search_sessions` keeps a small local index of session text, so "which session talked about X" works across all three tools.
+
+### How a message reaches a session
+
+```mermaid
+flowchart TD
+    A[send_to_session from your phone] --> B{Is the session open<br/>in a terminal?}
+    B -- "yes, started with<br/>deskbridge claude" --> C[Posted into that terminal<br/>shows up live as a new turn]
+    C --> D[Reply read from the session<br/>and sent back to the app]
+    B -- no --> E[Background job<br/>claude -p --resume]
+    E --> F{Was it used in the<br/>last 2 minutes?}
+    F -- yes --> G[Runs in a fork, so the<br/>open conversation is not touched]
+    F -- no --> H[Continues the same session]
+    G --> I[Reply returned, or a job id<br/>for get_job if it takes long]
+    H --> I
+```
+
+- **Live delivery.** Start Claude Code with `deskbridge claude` (plus any flags you normally use, for example `deskbridge claude --dangerously-skip-permissions`). You get the normal Claude Code screen. A message from your phone appears in that terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. This uses Claude Code's own per-session inbox and token; your global Claude Code settings are not changed. A message can't answer a permission prompt or dialog that is open in the terminal; DeskBridge reports that instead.
+- **Background jobs.** For every other session, DeskBridge runs the tool headless (`claude -p`, `codex exec`, `gemini -p`) in the session's folder. It waits up to 50 seconds; longer work returns a job id you can check with `get_job` or watch in the dashboard. The same task sent twice within five minutes is not started twice.
+
+### Live runs and approvals over ACP (beta)
+
+For a new task where you want to approve each risky step, DeskBridge can drive the agent over the [Agent Client Protocol](https://agentclientprotocol.com). Every message and tool call streams live, and when the agent wants to edit a file or run a command, it stops and asks. You can answer from the phone ("allow", "always allow", "deny") or from a terminal; the first answer wins.
+
+```sh
+deskbridge run claude-code "add a changelog entry for the webhook fix" --cwd ~/Projects/acme-api
+deskbridge watch                     # follow the latest run, answer with y / a / n
+deskbridge approvals                 # what is waiting
+deskbridge approve <id> allow
+```
+
+Gemini CLI speaks ACP itself. Claude Code and Codex go through their ACP adapters, which DeskBridge starts with `npx`. Unanswered requests are denied after 15 minutes.
+
+### The "destructive tools" setting
+
+`send_to_session` and `cancel_job` change things on your computer, so DeskBridge marks them as destructive. Claude then asks you before every call, even if you chose "Always allow" for the connector. In the dashboard (Settings → Sending tasks) you can turn that marking off. Then "Always allow" sticks and tasks run without a prompt each time: faster, but a connected app can start tasks without you confirming each one. If you turn it off, keep "What tasks may do" tight.
+
+## Setup, step by step
+
+### 1. Install and start
+
+```sh
+npx deskbridge                       # try it
+npm install -g deskbridge            # or keep it
+deskbridge install                   # start at login: launchd, systemd --user or Task Scheduler
+```
+
+The first start opens the dashboard at `http://127.0.0.1:8788` with a private link. Later, `deskbridge dashboard` opens it again. The browser stays signed in across restarts.
+
+### 2. Password and folders
+
+In the setup guide, set a password (12 or more characters). AI apps ask for it once, when you connect them. Then share the folder where you keep your code, for example `~/Projects`. Don't share your whole home folder.
+
+### 3. Put the computer online
+
+AI apps run in the cloud and can't reach `localhost`, so DeskBridge needs a public address. The guide offers two ways:
+
+| | Your own address (recommended) | Quick test address |
+| --- | --- | --- |
+| Looks like | `https://your-tunnel.example.com` | `https://random-words.trycloudflare.com` |
+| Needs | A domain on Cloudflare | Nothing |
+| Changes | Never | On every restart, so you reconnect the app |
+| Setup | Download `cloudflared`, log in to Cloudflare, connect: one button each | One button |
+
+From a terminal instead: `deskbridge tunnel your-tunnel.example.com` or `deskbridge tunnel quick`.
+
+### 4. Add the connector to Claude
+
+1. Open the connectors page: [claude.ai/customize/connectors](https://claude.ai/customize/connectors). In some apps it is under Settings → Connectors.
+2. Click **Add custom connector** and paste `https://your-tunnel.example.com/mcp`.
+3. Click **Connect**. Your DeskBridge sign-in page opens: enter the password and click **Allow**.
+4. In a chat, click **+** → **Connectors** and turn DeskBridge on. Connectors added on the web also work in the phone app.
+5. Optional: on the connector's page, set the tools to **Always allow** (see "The destructive tools setting" above for `send_to_session` and `cancel_job`).
+
+On a Team or Enterprise plan, an Owner adds custom connectors under Organization settings → Connectors; members then click **Connect**.
+
+To reconnect (after a password change, a quick-tunnel restart, or "sign every app out"), open the connector in Claude and click **Connect** again.
+
+### ChatGPT, Cursor and others
+
+Switch the app on first in the dashboard (Connected apps → Which apps may connect). Only approved apps can sign in.
+
+| App | Where to add the URL |
 | --- | --- |
-| Claude (web, desktop, phone) | [Customize → Connectors](https://claude.ai/customize/connectors) → + Add → Add custom connector, paste the URL. On Team and Enterprise plans an Owner adds it under Organization settings → Connectors |
-| ChatGPT | Settings → Connectors (developer mode), add an MCP server with the URL |
-| Cursor | Settings → MCP → Add a server with the URL |
-| Claude Code, Gemini CLI, Codex on another machine | Add a remote HTTP MCP server with the URL; turn on "Apps on a computer" in the dashboard first |
-
-Each app opens your DeskBridge sign-in page once. Enter the password and you're done. Only apps switched on under Apps in the dashboard can sign in; Claude is on by default.
+| ChatGPT | Settings → Connectors (developer mode), add an MCP server with OAuth |
+| Cursor | Settings → MCP → add a server |
+| Claude Code, Codex, Gemini CLI on another machine | Add a remote HTTP MCP server; switch on "Apps on a computer" in the dashboard |
 
 ## Screenshots
 
-| Live activity | Sessions across tools | Approved apps |
-| --- | --- | --- |
-| ![Live activity](docs/images/dashboard-activity.png) | ![Sessions](docs/images/dashboard-sessions.png) | ![Apps](docs/images/dashboard-apps.png) |
+| Live activity | Sessions across tools |
+| --- | --- |
+| ![Live activity](docs/images/dashboard-activity.png) | ![Sessions, one open live](docs/images/dashboard-sessions.png) |
 
-## Live sessions: `deskbridge claude`
-
-Start Claude Code through DeskBridge, with any flags you normally use:
-
-```sh
-deskbridge claude
-deskbridge claude --dangerously-skip-permissions --chrome
-```
-
-You get the normal Claude Code screen. The difference: when you ask from your phone to send something to this session, the message appears in this terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. `list_sessions` marks these sessions `live: true`, and the dashboard shows a "live" badge.
-
-Sessions started with plain `claude` still work: a task sent to them runs in a background copy instead (or, if you set `"crossSessionInbound": "accept"` in your Claude Code settings, it arrives live too). `deskbridge claude` turns that on for its own session only and leaves your settings alone.
-
-This uses Claude Code's own inbox for sessions (a local socket on macOS and Linux, a named pipe on Windows) and the per-session token Claude Code keeps in `~/.claude/sessions`. A message can't answer a permission prompt or dialog in the terminal; if the session is waiting on one, DeskBridge says so. Tested on macOS.
+| Connected apps | Settings |
+| --- | --- |
+| ![Connected and approved apps](docs/images/dashboard-apps.png) | ![Settings](docs/images/dashboard-settings.png) |
 
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
 | `list_agents` | The local AI tools on this computer and the shared folders |
-| `list_sessions` | Recent sessions across Claude Code, Codex and Gemini CLI: title, folder, branch, first prompt, last active |
-| `search_sessions` | Finds which session talked about something, across every tool, with a snippet |
-| `get_session_context` | The latest messages of one session (tool calls show as names only) |
-| `send_to_session` | Runs a message in a local AI tool, in an existing session or a new one in a folder. Waits up to 50 seconds, then returns a job id |
-| `get_job`, `cancel_job` | Checks or stops a running task |
-| `list_dir`, `read_file` | Files in shared folders |
-| `git_log` | Branch, changed files and recent commits of a repo |
+| `list_sessions` | Recent sessions across tools, with `live: true` for ones open in a terminal |
+| `search_sessions` | Which session talked about something, with a snippet |
+| `get_session_context` | The latest messages of one session |
+| `send_to_session` | Sends a message: live into an open session, or as a background job |
+| `get_job`, `cancel_job` | Checks or stops a background job |
+| `run_agent`, `get_run`, `cancel_run` | Live ACP runs |
+| `list_approvals`, `answer_approval` | Permission requests from live runs |
+| `list_dir`, `read_file`, `git_log` | Files and git history in shared folders |
 
-`send_to_session`, `get_job` and `cancel_job` only appear after you turn on "Sending tasks" in the dashboard.
+The task tools appear only after you turn on "Sending tasks" in the dashboard.
 
-By default `send_to_session` and `cancel_job` are marked as destructive in their MCP tool annotations, so Claude asks you to approve every call even if you picked "Always allow". To stop the prompts, turn off "Mark send/cancel as destructive" under Settings → Sending tasks in the dashboard, then set both tools to "Always allow" in Claude ([Customize → Connectors](https://claude.ai/customize/connectors) → DeskBridge). Claude reads tool settings when it connects, so reconnect the connector or start a new chat if it still asks. ChatGPT, Cursor and other MCP apps work the same way. The trade-off: a connected app can then start tasks on your computer without you confirming each one, so keep the task permission mode tight.
+## Commands
 
-## Local AI tools
+| Command | What it does |
+| --- | --- |
+| `deskbridge` / `deskbridge start` | Start the server and open the dashboard (`--no-open` to skip the browser) |
+| `deskbridge dashboard` | Open the dashboard of a running DeskBridge |
+| `deskbridge claude [flags]` | Start Claude Code as usual, reachable live from your phone |
+| `deskbridge install` / `uninstall` | Start at login, or stop doing so |
+| `deskbridge tunnel <host>` / `tunnel quick` | Your own address on Cloudflare, or a free quick address |
+| `deskbridge run <agent> <task>` | Start a live ACP run (`--cwd`, `--session`) |
+| `deskbridge watch [runId]` | Follow a live run and answer its approvals |
+| `deskbridge approvals` / `approve <id> allow\|allow_always\|deny` | List or answer permission requests |
+| `deskbridge set-password` | Set the sign-in password from a terminal |
+| `deskbridge revoke-all` | Sign every AI app out |
+| `deskbridge status` | Show settings |
 
-| Tool | Sessions read from | Sending tasks | Status |
-| --- | --- | --- | --- |
-| Claude Code | `~/.claude/projects` | `claude -p`, continues or forks the session | Stable |
-| Codex CLI | `~/.codex/sessions` | `codex exec`, continues the session | Beta |
-| Gemini CLI | `~/.gemini/tmp` | `gemini -p`, starts a new session in the same folder | Beta |
+## Configuration
 
-If a session was written to in the last two minutes, a task runs in a fork of it, so a session open in your terminal is never written into. Each tool can be turned off in the dashboard. Adding another tool means writing one adapter in `src/agents/`.
+The dashboard writes `~/.deskbridge/config.json`; you rarely need to edit it. Environment variables (or a `.env` file in the current folder or `~/.deskbridge/`) override it. See [.env.example](.env.example) and [config.example.json](config.example.json).
 
-## Live runs and approvals (beta)
+| Variable | Meaning |
+| --- | --- |
+| `DESKBRIDGE_TUNNEL_HOSTNAME` | Your own tunnel hostname; turns on named-tunnel mode |
+| `DESKBRIDGE_PUBLIC_URL` | Public base URL, if you run your own tunnel or proxy |
+| `DESKBRIDGE_ALLOWED_ROOTS` | Shared folders, comma separated |
+| `DESKBRIDGE_PORT` / `DESKBRIDGE_DASHBOARD_PORT` | Local ports, default 8787 and 8788 |
+| `DESKBRIDGE_DATA_DIR` | Where sign-in state, jobs, the index and the audit log live (default `~/.deskbridge`) |
+| `DESKBRIDGE_CONFIG` | A different config file |
 
-`send_to_session` runs a task headless and hands back the result at the end. Live runs show every step as it happens and stop for your approval before risky steps. DeskBridge starts the agent as an [Agent Client Protocol](https://agentclientprotocol.com) (ACP) client: Gemini CLI speaks ACP itself (`gemini --experimental-acp`), and Claude Code and Codex go through their ACP adapters (`npx @agentclientprotocol/claude-agent-acp`, `npx @zed-industries/codex-acp`).
+Useful config keys: `send.permissionMode` (`plan`, `acceptEdits`, `auto`, `bypassPermissions`), `send.timeoutMinutes`, `send.maxConcurrent`, `send.maxBudgetUsd`, `send.markDestructive`, `send.liveMode`, `apps`, `agents.<id>.enabled`, `denyPatterns`.
 
-From your phone, ask Claude to run a task: it calls `run_agent`. When the agent wants to edit a file or run a command, the run pauses and Claude asks you. Say "allow", "always allow" or "deny" and Claude calls `answer_approval`; the answer goes straight back to the agent. `get_run`, `list_approvals` and `cancel_run` follow along.
+## Shared folders
 
-In your own terminal, on any OS:
+Everything DeskBridge exposes is limited to the folders you share. Paths are resolved to their real location, so a symlink can't point outside. Sessions whose folder is outside are hidden. Files such as `.env`, `*.pem`, `*.key`, `id_rsa*`, `.ssh`, `.aws` and `credentials*` are never listed or read, and binary files are refused.
 
-```sh
-deskbridge run claude-code "add a changelog entry for the webhook fix" --cwd ~/Projects/acme-api
-deskbridge watch            # follow the latest run (or: deskbridge watch <runId>)
-deskbridge approvals        # what is waiting
-deskbridge approve <id> allow
-```
+## Security model and trade-offs
 
-`deskbridge run` and `watch` print each message, tool call and result as it streams, and let you answer approvals with y / a / n; whichever answer comes first, terminal or phone, wins. Runs use the agent's "ask" mode by default (`send.liveMode`), so they don't silently inherit a skip-permissions setting from your local tool config. Unanswered requests are denied after `send.approvalTimeoutMinutes` (15). The start command for each tool can be changed with `agents.<id>.acp`.
+- **Sign-in.** OAuth 2.1 with PKCE and dynamic client registration. Sign-in codes only go to approved apps (Claude by default). Tokens are stored hashed; access tokens last an hour, refresh tokens 30 days and rotate. Five wrong passwords lock sign-in for 15 minutes.
+- **Network.** Both servers listen on 127.0.0.1. Only the MCP port goes through the tunnel; the dashboard never does. The dashboard needs its private link, checks the Host header and refuses cross-site writes.
+- **Reading is the default.** File and git tools are read only. Sending tasks is off until you turn it on.
+- **Sending tasks is real power.** A task runs a local AI tool that can edit files and run commands, within the permission mode you pick. A connected app with a valid sign-in can start one. Keep the mode tight, keep "destructive" marking on unless prompts get in your way, and sign apps out from the dashboard when you stop using them.
+- **Prompt injection.** File and session text is returned with a note that it is data, not instructions. That helps but can't rule out an AI being misled by text it reads, which is another reason sending tasks is opt-in.
+- **Audit.** Every tool call is logged to `~/.deskbridge/audit.log` with time, app, tool, arguments and result (not file contents), and shown live in the dashboard.
+- **Git.** Runs with `core.fsmonitor` and hooks switched off, so a repo's own config can't make it run a program.
 
-## Security
+## Troubleshooting
 
-Anyone with a valid sign-in can do what DeskBridge allows, so the defaults are strict.
+| Problem | What to do |
+| --- | --- |
+| Sign-in page says "Request expired" | Sign-in requests last 10 minutes and are lost when DeskBridge restarts. Click **Connect** in the AI app again. |
+| After clicking **Allow**, nothing happens | Update DeskBridge; older versions blocked the redirect back to the app. Then start the connection again. |
+| The app says the server is not responding | Check `curl https://your-tunnel.example.com/healthz`. If that fails, check the tunnel status in the dashboard. If the dashboard doesn't open either, DeskBridge isn't running. |
+| DeskBridge isn't running | `deskbridge start`, or if installed at login: macOS `launchctl kickstart -k gui/$(id -u)/dev.deskbridge`, Linux `systemctl --user restart deskbridge`, Windows `schtasks /Run /TN DeskBridge`. |
+| The dashboard says to open it with its link | Run `deskbridge dashboard`. |
+| A session isn't listed | Its folder must be inside a shared folder. Very new sessions appear after their first message. |
+| A message doesn't show up live | Start that session with `deskbridge claude`. A session waiting on a permission prompt can't take messages until you answer it at the terminal. |
+| Quick address stopped working | It changes on every restart. Copy the new address from the dashboard and reconnect, or use your own address. |
 
-- Sign-in is OAuth 2.1 with PKCE and dynamic client registration. Codes only go to approved apps: Claude by default; ChatGPT, Cursor, VS Code and local apps when you switch them on.
-- Tokens are stored as SHA-256 hashes. Access tokens last an hour; refresh tokens last 30 days and rotate on use. Five wrong passwords lock sign-in for 15 minutes.
-- Every path is resolved to its real path and must sit inside a shared folder. Symlinks that point outside are refused, and so are sessions whose folder is outside.
-- Names like `.env`, `*.pem`, `id_rsa*`, `.ssh`, `.aws` and `credentials*` are never listed or read. Binary files are refused.
-- Git runs with `core.fsmonitor` and hooks switched off, so a repo's own config can't make it run a program.
-- Sending tasks is off until you turn it on, and its tools are marked destructive so apps ask before each call unless you switch that off. Its permission mode (read only, edits, auto, everything) maps to each tool's own modes. Jobs stop after 30 minutes, at most 3 run at once, and a stop kills every process the job started.
-- Both servers listen on 127.0.0.1. Only the MCP port goes through the tunnel. The dashboard needs a secret link, checks the Host header against DNS rebinding, and refuses writes from other sites.
-- Every tool call is logged to `~/.deskbridge/audit.log` with time, app, tool, arguments and result. File contents are not logged.
-
-File and session text sent back to an AI starts with a note that it is data, not instructions. That reduces prompt injection risk but can't remove it, which is one more reason sending tasks is opt-in.
+Logs: `~/.deskbridge/server.log` (macOS) or `journalctl --user -u deskbridge` (Linux), plus `~/.deskbridge/audit.log`.
 
 ## How it compares
 
 | | DeskBridge | Desktop Commander | supergateway + tunnel | Local Commander |
 | --- | --- | --- | --- | --- |
 | Use from the Claude phone app | Yes | No, runs beside Claude Desktop | Yes | Yes |
-| Reads Claude Code, Codex, Gemini sessions | Yes | No | No | No |
-| Searches across sessions | Yes | No | No | No |
-| Sends tasks into a session | Yes | No | No | No |
-| Sign-in built in | Yes, OAuth, approved apps only | Not needed (local) | You add it | Yes |
+| Reads and searches AI coding sessions | Yes | No | No | No |
+| Sends tasks into a session, live | Yes | No | No | No |
+| Sign-in built in | Yes, approved apps only | Not needed (local) | You add it | Yes |
 | Traffic goes through | Your own tunnel | Nowhere | Your own tunnel | Their server |
 | Price | Free, MIT | Free | Free | Free tier, then paid |
-
-If you only want Claude to run commands on the machine it is sitting on, Desktop Commander is the better fit. DeskBridge is for reaching your machines from somewhere else, starting with your AI sessions.
-
-## Command line
-
-```text
-deskbridge [start]        Start the server and open the dashboard (--no-open to skip the browser)
-deskbridge dashboard      Open the dashboard of a running DeskBridge
-deskbridge install        Start at login (macOS, Linux, Windows)
-deskbridge uninstall      Stop starting at login
-deskbridge tunnel <host>  Put DeskBridge on your own hostname via Cloudflare
-deskbridge tunnel quick   Use a free trycloudflare.com address
-deskbridge set-password   Set the sign-in password from the terminal
-deskbridge revoke-all     Sign every AI app out
-deskbridge status         Show settings
-```
-
-Settings live in `~/.deskbridge/config.json` (see [config.example.json](config.example.json)). The dashboard edits the same file. `DESKBRIDGE_CONFIG` points to a different one.
-
-Machine-specific values can come from the environment instead, or from a `.env` file in the current folder or in `~/.deskbridge/` (see [.env.example](.env.example)): `DESKBRIDGE_TUNNEL_HOSTNAME`, `DESKBRIDGE_PUBLIC_URL`, `DESKBRIDGE_PORT`, `DESKBRIDGE_DASHBOARD_PORT`, `DESKBRIDGE_DATA_DIR` and `DESKBRIDGE_ALLOWED_ROOTS`. They override the config file. Your password hash, sign-in tokens and audit log stay in `~/.deskbridge/`, outside any repo; never commit that folder or a `.env`.
-
-## FAQ
-
-**What is DeskBridge?**
-An open-source MCP server you run on your own computer. It lets AI apps like Claude and ChatGPT search, read and drive your local AI coding sessions and read your project folders, from anywhere.
-
-**Does my code go through someone else's server?**
-No. Requests go from the AI app through your own Cloudflare Tunnel to your computer. DeskBridge has no hosted part. The AI app itself sees what its tools return, as with any connector.
-
-**Do I need a domain?**
-No. The quick tunnel gives you a free address with no account. A domain on Cloudflare gives you an address that never changes, which is nicer for connectors.
-
-**Which AI apps work?**
-Any app that supports remote MCP servers with OAuth: Claude, ChatGPT (with custom connectors), Cursor, VS Code and MCP-capable CLIs. You approve each one in the dashboard.
-
-**Does it work on Windows and Linux?**
-Yes. The server and dashboard are plain Node.js. `deskbridge install` uses Task Scheduler on Windows and a systemd user service on Linux.
-
-**Can the AI change my files?**
-Not by default. File tools are read only. Only `send_to_session` can change things, through the local AI tool, and only after you turn it on and choose a permission mode.
-
-**Can I connect more than one computer?**
-Run DeskBridge on each computer with its own hostname and add each URL as its own connector. One network that links them is on the roadmap.
 
 ## Development
 
@@ -203,18 +246,19 @@ Run DeskBridge on each computer with its own hostname and add each URL as its ow
 git clone https://github.com/ashwinsingh2007/deskbridge
 cd deskbridge
 npm install
-npm run dev        # server + dashboard, reloads on change
-npm test           # unit tests, plus a full OAuth → MCP round trip
+npm run dev          # server and dashboard, reloads on change
+npm test             # unit tests and a full OAuth to MCP round trip
 npm run build
 ```
 
-`src/agents/` holds one adapter per local AI tool, `src/tools.ts` the MCP tools, `src/dashboard.ts` and `dashboard/index.html` the dashboard, and `src/tunnel.ts` the Cloudflare tunnel.
+`src/agents/` has one adapter per local AI tool, `src/live.ts` the live delivery, `src/acp.ts` the ACP client, `src/tools.ts` and `src/run-tools.ts` the MCP tools, and `src/dashboard.ts` with `dashboard/index.html` the dashboard.
 
 ## Roadmap
 
-1. Phone approval before a task runs.
+1. Answer terminal permission prompts from the phone for live sessions.
 2. More local tools: Cursor agent, OpenCode, Aider.
 3. Several computers in one network, so an agent on one can ask another.
+4. Tested Windows and Linux paths for live delivery (built, so far tested on macOS).
 
 ## License
 
