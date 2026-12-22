@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","@id":"https://deskbridge.dataotto.com/#app","name":"DeskBridge","url":"https://deskbridge.dataotto.com/","description":"A free, open-source, self-hosted MCP server that makes the Claude Code, Codex and Gemini CLI sessions on a machine reachable from any other AI: Claude on a phone, ChatGPT, Cursor, an agent on a server or the AI on another computer. It can find and read sessions, send them tasks and answer their questions.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","softwareRequirements":"Node.js 20 or later","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/ashwinsingh2007/deskbridge","downloadUrl":"https://github.com/ashwinsingh2007/deskbridge","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"creator":{"@type":"Organization","name":"DataOtto","url":"https://dataotto.com/"}},
+{"@type":"SoftwareApplication","@id":"https://deskbridge.dataotto.com/#app","name":"DeskBridge","url":"https://deskbridge.dataotto.com/","description":"A free, open-source, self-hosted MCP server that makes the Claude Code, Codex and Gemini CLI sessions on a machine reachable from any other AI: Claude on a phone, ChatGPT, Cursor, an agent on a server or the AI on another computer. It can find and read sessions, send them tasks and answer their questions.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","softwareRequirements":"Node.js 20 or later","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/ashwinsingh2007/deskbridge","downloadUrl":"https://www.npmjs.com/package/deskbridge-cli","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"creator":{"@type":"Organization","name":"DataOtto","url":"https://dataotto.com/"}},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"What is DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"DeskBridge is a free, open-source MCP server that runs on your own computer. You add its URL to an AI app such as Claude, ChatGPT or Cursor, sign in once, and that AI can read your coding-agent sessions and project folders, search them, and send tasks into a session."}},
 {"@type":"Question","name":"Which AI apps can connect to DeskBridge?","acceptedAnswer":{"@type":"Answer","text":"Any app that supports remote MCP servers with OAuth sign-in, including Claude (web, desktop and phone), ChatGPT and Cursor. You choose which apps are allowed in the dashboard."}},
@@ -550,7 +550,7 @@
     </div>
     <div class="steps" data-r>
       <span class="line" aria-hidden="true"></span>
-      <div class="step"><span class="n">01</span><h3>Start it</h3><p>Run <code>deskbridge</code>. A setup guide opens on localhost: set a password and share the folders the AI may see.</p></div>
+      <div class="step"><span class="n">01</span><h3>Start it</h3><p>Run <code>npx deskbridge-cli</code>. A setup guide opens on localhost: set a password and share the folders the AI may see.</p></div>
       <div class="step"><span class="n">02</span><h3>Put it online</h3><p>Your own address on a Cloudflare domain, or a free quick address to try it. The guide does each with one button.</p></div>
       <div class="step"><span class="n">03</span><h3>Connect your AI</h3><p>Paste the URL into Claude, ChatGPT or Cursor as a custom connector and sign in once. Then just ask.</p></div>
     </div>
@@ -703,27 +703,20 @@
     <div class="head" data-r>
       <p class="eyebrow">Quick start</p>
       <h2>Running in about ten minutes.</h2>
-      <p>Needs Node.js 20 or later. For a fixed address, a domain on Cloudflare; DeskBridge downloads <code>cloudflared</code> for you. DeskBridge is not on npm yet, so install it from GitHub. <code>npx deskbridge</code> will work once it is published.</p>
+      <p>Needs Node.js 20 or later. For a fixed address, a domain on Cloudflare; DeskBridge downloads <code>cloudflared</code> for you. The npm package is <a href="https://www.npmjs.com/package/deskbridge-cli" style="color:var(--cyan)">deskbridge-cli</a>; the command it installs is <code>deskbridge</code>.</p>
     </div>
     <div class="quick">
       <div class="codewrap" data-r>
-<pre class="code"><span class="c"># install from GitHub</span>
-<span class="p">$</span> git clone https://github.com/ashwinsingh2007/deskbridge
-<span class="p">$</span> cd deskbridge
-<span class="p">$</span> npm install &amp;&amp; npm run build &amp;&amp; npm link
+<pre class="code"><span class="c"># try it: starts DeskBridge and opens the setup guide</span>
+<span class="p">$</span> npx deskbridge-cli
 
-<span class="c"># start it: opens the setup guide</span>
-<span class="p">$</span> deskbridge
-
-<span class="c"># keep it running: start at login</span>
+<span class="c"># keep it: install, then start at login</span>
+<span class="p">$</span> npm install -g deskbridge-cli
 <span class="p">$</span> deskbridge install
 
 <span class="c"># use Claude Code as usual, now reachable live</span>
 <span class="p">$</span> deskbridge claude</pre>
-        <button type="button" class="copy" data-copy="git clone https://github.com/ashwinsingh2007/deskbridge
-cd deskbridge
-npm install && npm run build && npm link
-deskbridge">Copy</button>
+        <button type="button" class="copy" data-copy="npx deskbridge-cli">Copy</button>
       </div>
       <ol>
         <li data-r><b>Set a password.</b> Twelve characters or more. AI apps ask for it once, when you connect them.</li>
@@ -755,7 +748,7 @@ deskbridge">Copy</button>
       <details><summary>Does my code go through someone else's server?</summary><p>No. Requests go from the AI app through your own Cloudflare Tunnel to your computer. DeskBridge has no hosted part. The AI app sees what its tools return, as with any connector.</p></details>
       <details><summary>Do I need my own domain?</summary><p>No. The quick tunnel gives you a free address with no account, though it changes when DeskBridge restarts. A domain on Cloudflare gives you an address that never changes, which suits a connector you keep.</p></details>
       <details><summary>Can the AI change my files?</summary><p>Not by default. File tools are read only. Only the task tools can change things, through your coding agent, and they are off until you turn on "Sending tasks" and choose a permission mode. Live runs (beta) stop and ask before each risky step.</p></details>
-      <details><summary>Is it on npm?</summary><p>Not yet. Install it from GitHub with <code>git clone</code>, <code>npm install</code>, <code>npm run build</code> and <code>npm link</code>, then run <code>deskbridge</code>.</p></details>
+      <details><summary>Is it on npm?</summary><p>Yes, as <code>deskbridge-cli</code>. Try it with <code>npx deskbridge-cli</code>, or keep it with <code>npm install -g deskbridge-cli</code>. The command it installs is <code>deskbridge</code>.</p></details>
       <details><summary>Is it free?</summary><p>Yes. It is MIT licensed and runs on Mac, Windows and Linux.</p></details>
     </div>
   </div>
@@ -766,7 +759,7 @@ deskbridge">Copy</button>
     <h2 data-r>Every session, <span class="grad">reachable from any AI.</span></h2>
     <p data-r style="--d:80ms">Free and open source. Runs on your computer, behind your own tunnel.</p>
     <div class="cta" data-r style="--d:160ms">
-      <div class="cmd"><span><span class="p">$</span> git clone https://github.com/ashwinsingh2007/deskbridge</span><button type="button" class="copy" data-copy="git clone https://github.com/ashwinsingh2007/deskbridge">Copy</button></div>
+      <div class="cmd"><span><span class="p">$</span> npx deskbridge-cli</span><button type="button" class="copy" data-copy="npx deskbridge-cli">Copy</button></div>
       <a class="btn btn-glow" href="https://github.com/ashwinsingh2007/deskbridge">Star on GitHub <span aria-hidden="true">↗</span></a>
     </div>
   </div>
