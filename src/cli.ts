@@ -14,6 +14,7 @@ import { buildDashboard } from './dashboard.js';
 import { TunnelManager } from './tunnel.js';
 import { install, uninstall } from './service.js';
 import { VERSION } from './version.js';
+import { runCommand, watchCommand, approvalsCommand } from './watch.js';
 
 const HELP = `DeskBridge ${VERSION}: bridge any AI to the computers on your desk.
 
@@ -28,6 +29,10 @@ Usage: deskbridge [command]
   tunnel quick     Use a free trycloudflare.com address (changes on restart)
   set-password     Set the password AI apps sign in with
   revoke-all       Sign every AI app out
+  run <agent> <task>  Run a local AI agent live over ACP (--cwd folder, --session id)
+  watch [runId]    Follow a live run in this terminal and answer its approvals
+  approvals        List permission requests waiting for an answer
+  approve <id> [allow|allow_always|deny]  Answer one
   status           Show settings and where things are
   --version        Print the version
 `;
@@ -130,6 +135,14 @@ async function main() {
       openBrowser(link);
       return;
     }
+    case 'run':
+      return runCommand(rest);
+    case 'watch':
+      return watchCommand(rest);
+    case 'approvals':
+      return approvalsCommand([]);
+    case 'approve':
+      return approvalsCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':

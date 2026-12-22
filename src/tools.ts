@@ -10,6 +10,8 @@ import type { SessionStore } from './sessions.js';
 import type { SearchIndex } from './search.js';
 import type { AuditLog } from './audit.js';
 import type { JobRunner, Job } from './jobs.js';
+import type { AcpManager } from './acp.js';
+import { registerRunTools } from './run-tools.js';
 
 const run = promisify(execFile);
 
@@ -21,12 +23,12 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_ENTRIES = 500;
 
 type Text = { content: { type: 'text'; text: string }[]; isError?: boolean };
-interface Out {
+export interface Out {
   text: string;
   /** One line for the dashboard's activity feed. */
   summary?: string;
 }
-interface Ctx {
+export interface Ctx {
   clientId?: string;
   clientName?: string;
 }
@@ -38,11 +40,12 @@ export interface ToolDeps {
   search: SearchIndex;
   audit: AuditLog;
   jobs?: JobRunner;
+  acp?: AcpManager;
   clientName: (clientId?: string) => string | undefined;
 }
 
 /** Wrap a handler so every call is timed, logged (with who asked) and turned into a tool error on failure. */
-function audited<A>(
+export function audited<A>(
   deps: ToolDeps,
   name: string,
   fn: (args: A, ctx: Ctx) => Promise<Out>,
@@ -337,6 +340,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   );
 
   if (deps.cfg.send.enabled && deps.jobs) registerSendTools(server, deps, agentArg);
+  if (deps.cfg.send.enabled && deps.acp) registerRunTools(server, deps);
 }
 
 function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOptional<z.ZodString>): void {

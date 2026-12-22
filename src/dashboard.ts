@@ -192,14 +192,49 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     rt.audit.on('entry', onEntry);
     rt.jobs.on('job', onJob);
     rt.tunnel.on('state', onTunnel);
+    const onRunEvent = (runId: string, e: unknown) => res.write(`event: run\ndata: ${JSON.stringify({ runId, e })}\n\n`);
+    rt.acp.on('event', onRunEvent);
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.on('close', () => {
       clearInterval(ping);
       rt.audit.off('entry', onEntry);
       rt.jobs.off('job', onJob);
       rt.tunnel.off('state', onTunnel);
+      rt.acp.off('event', onRunEvent);
     });
   });
+
+  // ---------- live ACP runs (used by `deskbridge run` / `watch` and the dashboard) ----------
+  api.get('/runs', wrap(() => rt.acp.list(30)));
+  api.get('/runs/agents', wrap(() => rt.acp.specs));
+  api.post(
+    '/runs',
+    wrap((req) => {
+      const b = req.body ?? {};
+      const cwd = rt.deps.policy.resolve(String(b.cwd ?? ''));
+      if (!statSync(cwd).isDirectory()) throw new Error(`Not a folder: ${cwd}`);
+      return rt.acp.start({ agent: String(b.agent ?? ''), cwd, message: String(b.message ?? ''), sessionId: b.sessionId ? String(b.sessionId) : undefined, clientName: 'Terminal' });
+    }),
+  );
+  api.get(
+    '/runs/:id',
+    wrap((req) => {
+      const id = String(req.params.id);
+      const run = rt.acp.get(id);
+      if (!run) throw new Error(`No run ${id}`);
+      return { run, events: rt.acp.events(id, Number(req.query.after) || 0), approvals: rt.acp.approvals().filter((a) => a.runId === id) };
+    }),
+  );
+  api.post('/runs/:id/cancel', wrap((req) => ({ ok: rt.acp.cancel(String(req.params.id)) })));
+  api.get('/approvals', wrap(() => rt.acp.approvals()));
+  api.post(
+    '/approvals/:id',
+    wrap((req) => {
+      const d = String(req.body?.decision ?? '');
+      if (!['allow', 'allow_always', 'deny'].includes(d)) throw new Error('decision must be allow, allow_always or deny');
+      return rt.acp.answer(String(req.params.id), d as 'allow' | 'allow_always' | 'deny', String(req.body?.by ?? 'Dashboard'));
+    }),
+  );
 
   app.use('/api', api);
   return { app, key };

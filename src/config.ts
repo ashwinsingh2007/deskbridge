@@ -40,6 +40,8 @@ const AgentSchema = z.object({
   bin: z.string().optional(),
   /** Override where the tool keeps its sessions. */
   sessionsDir: z.string().optional(),
+  /** Command (and arguments) that starts the tool in ACP mode, for live runs with approvals. */
+  acp: z.array(z.string()).min(1).optional(),
 });
 
 const ConfigSchema = z.object({
@@ -86,8 +88,10 @@ const ConfigSchema = z.object({
       maxBudgetUsd: z.number().positive().optional(),
       /** A session written to within this many seconds counts as open, and is forked instead. */
       openSessionSeconds: z.number().int().nonnegative().default(120),
+      /** Live (ACP) runs: how long a permission request waits for an answer before it is denied. */
+      approvalTimeoutMinutes: z.number().positive().default(15),
     })
-    .default({ enabled: false, permissionMode: 'acceptEdits', allowedTools: [], timeoutMinutes: 30, maxConcurrent: 3, openSessionSeconds: 120 }),
+    .default({ enabled: false, permissionMode: 'acceptEdits', allowedTools: [], timeoutMinutes: 30, maxConcurrent: 3, openSessionSeconds: 120, approvalTimeoutMinutes: 15 }),
   /** How AI apps reach this computer. */
   tunnel: z
     .object({
