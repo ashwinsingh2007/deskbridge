@@ -19,7 +19,7 @@ import { LiveRegistry } from './live.js';
 import { loadPty, hostInPty } from './pty-host.js';
 import { findBin } from './agents/index.js';
 
-const HELP = `DeskBridge ${VERSION}: bridge any AI to the computers on your desk.
+const HELP = `DeskBridge ${VERSION}: connect any AI to the AI on any of your machines.
 
 Usage: deskbridge [command]
 

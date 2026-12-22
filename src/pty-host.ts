@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { createServer, type Server } from 'node:net';
-import { chmodSync, existsSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -85,7 +85,10 @@ export function hostInPty(
   // Windows) readable only by this user, and every request must carry the token.
   const token = randomBytes(24).toString('base64url');
   const path = controlPath(child.pid);
-  if (process.platform !== 'win32') rmSync(path, { force: true });
+  if (process.platform !== 'win32') {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 }); // first run: the folder may not exist yet
+    rmSync(path, { force: true });
+  }
   const okToken = (t: unknown) => typeof t === 'string' && t.length === token.length && timingSafeEqual(Buffer.from(t), Buffer.from(token));
   const server: Server = createServer((conn) => {
     let buf = '';
@@ -113,6 +116,10 @@ export function hostInPty(
       conn.end('{"error":"unknown command"}\n');
     });
     conn.on('error', () => {});
+  });
+  // If the control socket can't open, Claude Code keeps running; only remote answering is off.
+  server.on('error', (e: NodeJS.ErrnoException) => {
+    process.stderr.write(`\r\ndeskbridge: answering prompts from the phone is off for this session (${e.code ?? e.message}).\r\n`);
   });
   server.listen(path, () => {
     if (process.platform !== 'win32') {
