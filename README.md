@@ -2,7 +2,7 @@
 
 Connect any AI to the AI on any of your machines.
 
-[![npm](https://img.shields.io/npm/v/deskbridge?color=2547D0)](https://www.npmjs.com/package/deskbridge)
+[![npm](https://img.shields.io/npm/v/deskbridge-cli?color=2547D0)](https://www.npmjs.com/package/deskbridge-cli)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
 ![macOS · Linux · Windows](https://img.shields.io/badge/os-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-2547D0)
