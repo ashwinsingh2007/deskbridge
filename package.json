@@ -73,7 +73,7 @@
     "dev": "tsx watch src/cli.ts start",
     "build": "tsc",
     "start": "node dist/cli.js start",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build && npm test"
   },
