@@ -1,6 +1,7 @@
 import { randomBytes, createHash, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { EventEmitter } from 'node:events';
 import express, { type Response, type Router } from 'express';
 import type { OAuthServerProvider, AuthorizationParams } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type { OAuthRegisteredClientsStore } from '@modelcontextprotocol/sdk/server/auth/clients.js';
@@ -8,7 +9,7 @@ import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { OAuthClientInformationFull, OAuthTokens, OAuthTokenRevocationRequest } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { InvalidGrantError, InvalidRequestError, InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { Config } from './config.js';
-import { redirectAllowed, appForRedirect } from './apps.js';
+import { signInDecision, appForRedirect, type SignInAttempt } from './apps.js';
 
 export const SCOPE = 'bridge';
 
@@ -52,6 +53,8 @@ interface AuthState {
   clients: Record<string, OAuthClientInformationFull>;
   /** Keyed by sha256 of the token, so the file never holds a usable token. */
   tokens: Record<string, StoredToken>;
+  /** Apps that tried to sign in, by the host their sign-in returns to (for the dashboard). */
+  signins?: Record<string, SignInAttempt>;
 }
 
 export class AuthStore {
@@ -130,6 +133,8 @@ export class BridgeAuthProvider implements OAuthServerProvider {
   private failures: number[] = [];
 
   private lastSeen = new Map<string, number>();
+  /** Emits 'signin' (SignInAttempt) when an app tries to sign in, so the dashboard updates live. */
+  readonly events = new EventEmitter();
 
   constructor(
     private getCfg: () => Config,
@@ -192,17 +197,82 @@ export class BridgeAuthProvider implements OAuthServerProvider {
     };
   }
 
-  private redirectAllowed(uri: string): boolean {
-    return redirectAllowed(uri, this.cfg.apps, this.cfg.allowedRedirectHosts);
+  /** Apps that tried to sign in, newest first. */
+  signIns(): SignInAttempt[] {
+    return Object.values(this.store.state.signins ?? {}).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  }
+
+  /** Forget a sign-in attempt, e.g. after the host was removed in the dashboard. */
+  forgetSignIn(host: string): void {
+    const all = this.store.state.signins;
+    if (!all?.[host]) return;
+    delete all[host];
+    this.store.save();
+  }
+
+  /** Keep the latest try per host (at most 50 hosts), written at most every 30 s per host. */
+  private recordSignIn(host: string, clientName: string | undefined, redirectUri: string, allowed: boolean): void {
+    const state = this.store.state;
+    const all = (state.signins ??= {});
+    const now = new Date();
+    const prev = all[host];
+    const quiet = prev && prev.allowed === allowed && now.getTime() - Date.parse(prev.lastAt) < 30_000;
+    all[host] = {
+      host,
+      clientName: clientName ?? prev?.clientName,
+      redirectUri,
+      firstAt: prev?.firstAt ?? now.toISOString(),
+      lastAt: now.toISOString(),
+      count: (prev?.count ?? 0) + 1,
+      allowed,
+    };
+    if (quiet) return;
+    const hosts = Object.values(all).sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+    for (const old of hosts.slice(50)) delete all[old.host];
+    this.store.save();
+    this.events.emit('signin', all[host]);
   }
 
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response): Promise<void> {
-    if (!this.redirectAllowed(params.redirectUri)) {
-      const host = new URL(params.redirectUri).hostname;
-      const app = appForRedirect(params.redirectUri);
-      throw new InvalidRequestError(
-        app ? `${app.label} is not approved. Turn it on in the DeskBridge dashboard.` : `Sign-in from ${host} is not allowed.`,
+    const decision = signInDecision(params.redirectUri, this.cfg);
+    let host: string;
+    try {
+      host = new URL(params.redirectUri).hostname;
+    } catch {
+      throw new InvalidRequestError('Invalid redirect address.');
+    }
+    if (decision === 'insecure') throw new InvalidRequestError(`Sign-in can only return to an https address (got ${host}).`);
+    this.recordSignIn(host, client.client_name, params.redirectUri, decision === 'allowed');
+    if (decision !== 'allowed') {
+      // Say so on our own page, not as an error sent back to the app: the app usually shows only
+      // "invalid request", and the person needs to know the fix is one click in the dashboard.
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+      res.setHeader('Cache-Control', 'no-store');
+      const who = esc(client.client_name ?? appForRedirect(params.redirectUri)?.label ?? 'This app');
+      const retry = esc(res.req?.originalUrl ?? '');
+      if (decision === 'blocked') {
+        res.status(403).send(
+          page(
+            'App blocked',
+            `<h1>This app is blocked</h1>
+<p>${who} (${esc(host)}) is blocked on the DeskBridge computer.</p>
+<p class="muted">To let it connect, open the DeskBridge dashboard on that computer, go to Connected apps and press Allow next to ${esc(host)}. Then <a href="${retry}">try again</a>.</p>`,
+          ),
+        );
+        return;
+      }
+      res.status(403).send(
+        page(
+          'Approve this app',
+          `<meta http-equiv="refresh" content="5">
+<h1>Approve this app in DeskBridge</h1>
+<p>${who} (${esc(host)}) wants to connect to DeskBridge for the first time.</p>
+<p>Open the DeskBridge dashboard on that computer, go to <b>Connected apps</b> and press <b>Allow</b> next to ${esc(host)}.</p>
+<p class="muted">This page carries on by itself once the app is allowed. You will still need your DeskBridge password. <a href="${retry}">Check again</a></p>`,
+        ),
       );
+      return;
     }
     res.setHeader('X-Frame-Options', 'DENY');
     // form-action also governs where the form's redirect may go, so allow exactly the app's callback origin.
@@ -216,7 +286,6 @@ export class BridgeAuthProvider implements OAuthServerProvider {
     const id = token();
     this.pending.set(id, { clientId: client.client_id, params, expiresAt: Date.now() + 10 * 60_000 });
     const who = client.client_name ?? 'An app';
-    const host = new URL(params.redirectUri).hostname;
     res.send(
       page(
         'Sign in to DeskBridge',

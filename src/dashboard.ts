@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { expandHome } from './config.js';
 import { hashPassword } from './auth.js';
-import { KNOWN_APPS } from './apps.js';
+import { KNOWN_APPS, accessList, appForRedirect, normalizeHost } from './apps.js';
 import { VERSION, PKG_ROOT } from './version.js';
 import { TunnelError } from './tunnel.js';
 import type { Runtime } from './runtime.js';
@@ -80,6 +80,9 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     }
   };
 
+  /** Which app hosts may sign in, with the ones that tried and wait for a decision. */
+  const access = () => ({ allowAll: rt.cfg.allowAllApps, rows: accessList(rt.cfg, rt.provider.signIns()) });
+
   const state = () => {
     const c = rt.cfg;
     return {
@@ -95,6 +98,8 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       tunnel: { ...c.tunnel, state: rt.tunnel.state },
       runningJobs: rt.jobs.running(),
       signedInApps: rt.provider.listClients().filter((c) => c.signedIn).map((c) => c.name),
+      allowAllApps: c.allowAllApps,
+      pendingSignIns: access().rows.filter((r) => r.status === 'pending').map((r) => ({ host: r.host, name: r.name, lastAt: r.lastAt })),
       indexedSessions: rt.deps.search.size,
     };
   };
@@ -103,6 +108,40 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
   api.get('/clients', wrap(() => rt.provider.listClients()));
   api.post('/clients/:id/revoke', wrap((req) => ({ ok: rt.provider.revokeClient(String(req.params.id)) })));
   api.post('/revoke-all', wrap(() => ({ revoked: rt.provider.store.revokeAll() })));
+  api.get('/access', wrap(() => access()));
+  // Allow, block or remove one host, or switch "Allow all apps". Saved to the config and applied
+  // at once: the provider reads the config on every sign-in, and signed-in apps keep their tokens.
+  api.post(
+    '/access',
+    wrap((req) => {
+      const b = req.body ?? {};
+      const c = rt.cfg;
+      if (typeof b.allowAll === 'boolean') {
+        rt.apply({ allowAllApps: b.allowAll });
+        return access();
+      }
+      const host = normalizeHost(String(b.host ?? ''));
+      const allowed = c.allowedRedirectHosts.filter((h) => h !== host);
+      const blocked = c.blockedRedirectHosts.filter((h) => h !== host);
+      const app = appForRedirect(`https://${host}/`);
+      switch (b.action) {
+        case 'allow':
+          // A built-in app is switched on (all its hosts); any other host is added by name.
+          rt.apply(app ? { apps: { [app.id]: true }, blockedRedirectHosts: blocked } : { allowedRedirectHosts: [...allowed, host], blockedRedirectHosts: blocked });
+          break;
+        case 'block':
+          rt.apply({ allowedRedirectHosts: allowed, blockedRedirectHosts: [...blocked, host] });
+          break;
+        case 'remove':
+          rt.apply({ allowedRedirectHosts: allowed, blockedRedirectHosts: blocked });
+          rt.provider.forgetSignIn(host);
+          break;
+        default:
+          throw new Error('action must be allow, block or remove');
+      }
+      return access();
+    }),
+  );
   api.get('/activity', wrap((req) => rt.audit.tail(Math.min(Number(req.query.n) || 100, 500))));
   api.get('/jobs', wrap(() => rt.jobs.list(50)));
   api.post('/jobs/:id/cancel', wrap((req) => ({ ok: rt.jobs.cancel(String(req.params.id)) })));
@@ -213,6 +252,8 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     const onEntry = send('activity');
     const onJob = send('job');
     const onTunnel = send('tunnel');
+    const onSignIn = send('signin');
+    rt.provider.events.on('signin', onSignIn);
     rt.audit.on('entry', onEntry);
     rt.jobs.on('job', onJob);
     rt.tunnel.on('state', onTunnel);
@@ -224,6 +265,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       rt.audit.off('entry', onEntry);
       rt.jobs.off('job', onJob);
       rt.tunnel.off('state', onTunnel);
+      rt.provider.events.off('signin', onSignIn);
       rt.acp.off('event', onRunEvent);
     });
   });

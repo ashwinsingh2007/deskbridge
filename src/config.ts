@@ -64,6 +64,10 @@ const ConfigSchema = z.object({
   apps: z.record(z.string(), z.boolean()).default({ claude: true }),
   /** Extra OAuth redirect hosts, on top of the approved apps. */
   allowedRedirectHosts: z.array(z.string()).default([]),
+  /** Hosts that may never sign in, even if an app or allowAllApps would let them. */
+  blockedRedirectHosts: z.array(z.string()).default([]),
+  /** Let any app over https ask to sign in (each still needs the password). Off by default. */
+  allowAllApps: z.boolean().default(false),
   /** Local AI tools whose sessions DeskBridge reads and sends tasks to. */
   agents: z
     .object({

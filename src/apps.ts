@@ -41,16 +41,41 @@ const matches = (host: string, list: string[]) => list.some((x) => host === x ||
  * May a sign-in code be sent to this redirect URI? Only to approved apps (or extra hosts),
  * over https, except localhost (http) and Cursor's own app scheme. A blocked host never is.
  */
-export function redirectAllowed(uri: string, apps: Record<string, boolean>, extraHosts: string[] = [], blockedHosts: string[] = []): boolean {
+export function redirectAllowed(
+  uri: string,
+  apps: Record<string, boolean>,
+  extraHosts: string[] = [],
+  blockedHosts: string[] = [],
+  allowAll = false,
+): boolean {
   const h = hostOf(uri);
   if (!h) return false;
   if (matches(h.host, blockedHosts)) return false;
   const app = appForRedirect(uri);
-  const approved = (app && apps[app.id]) || matches(h.host, extraHosts);
+  const approved = allowAll || (app && apps[app.id]) || matches(h.host, extraHosts);
   if (!approved) return false;
   if (h.protocol === 'https:') return true;
   if (h.protocol === 'http:') return app?.id === 'local' || ['localhost', '127.0.0.1', '[::1]'].includes(h.host);
   return app?.id === 'cursor' && h.protocol === 'cursor:';
+}
+
+export type SignInDecision = 'allowed' | 'blocked' | 'pending' | 'insecure';
+
+/**
+ * What happens to a sign-in that wants to return to this redirect URI: allowed, blocked by hand,
+ * pending (no one allowed the app yet), or insecure (allowed host, but not https or a local page).
+ */
+export function signInDecision(
+  uri: string,
+  cfg: { apps: Record<string, boolean>; allowedRedirectHosts: string[]; blockedRedirectHosts: string[]; allowAllApps?: boolean },
+): SignInDecision {
+  const h = hostOf(uri);
+  if (!h) return 'insecure';
+  if (matches(h.host, cfg.blockedRedirectHosts)) return 'blocked';
+  if (redirectAllowed(uri, cfg.apps, cfg.allowedRedirectHosts, cfg.blockedRedirectHosts, cfg.allowAllApps)) return 'allowed';
+  const app = appForRedirect(uri);
+  const approved = cfg.allowAllApps || (app && cfg.apps[app.id]) || matches(h.host, cfg.allowedRedirectHosts);
+  return approved ? 'insecure' : 'pending';
 }
 
 /**
@@ -106,7 +131,7 @@ export interface AccessRow {
  * happens to the next sign-in from it. Pending means it tried, was refused, and no one decided yet.
  */
 export function accessList(
-  cfg: { apps: Record<string, boolean>; allowedRedirectHosts: string[]; blockedRedirectHosts: string[] },
+  cfg: { apps: Record<string, boolean>; allowedRedirectHosts: string[]; blockedRedirectHosts: string[]; allowAllApps?: boolean },
   attempts: SignInAttempt[],
 ): AccessRow[] {
   const byHost = new Map(attempts.map((a) => [a.host, a]));
@@ -117,7 +142,7 @@ export function accessList(
     const app = appForRedirect(`https://${host}/`);
     let status: AccessStatus;
     if (matches(host, cfg.blockedRedirectHosts)) status = 'blocked';
-    else if ((app && cfg.apps[app.id]) || matches(host, cfg.allowedRedirectHosts)) status = 'allowed';
+    else if (cfg.allowAllApps || (app && cfg.apps[app.id]) || matches(host, cfg.allowedRedirectHosts)) status = 'allowed';
     else status = 'pending';
     rows.push({
       host,
