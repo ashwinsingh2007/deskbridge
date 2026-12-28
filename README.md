@@ -1,19 +1,13 @@
 # DeskBridge
 
+**Control Claude Code from your phone:** approve permission prompts and message your Claude Code, Codex and Gemini CLI sessions remotely, from Claude, ChatGPT or Cursor. A self-hosted MCP server.
+
 Connect any AI to the AI on any of your machines.
 
 [![npm](https://img.shields.io/npm/v/deskbridge-cli?color=2547D0)](https://www.npmjs.com/package/deskbridge-cli)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2547D0)](https://github.com/ashwinsingh2007/deskbridge/blob/main/LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-2547D0)](https://nodejs.org)
 ![macOS · Linux · Windows](https://img.shields.io/badge/os-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-2547D0)
-
-DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server that turns the AI coding sessions on a machine (Claude Code, Codex, Gemini CLI) into something any other AI can reach. Run it on a laptop, a desktop or a server, and Claude on your phone, ChatGPT, Cursor, or an agent running somewhere else can find those sessions, read them, ask them questions, hand them work and answer their questions, all through one connector. For example:
-
-- "Which of my sessions worked on the Razorpay webhook retries?"
-- "What did I decide in that session?"
-- "Send this to that session: add a test for the dead-letter table."
-
-If the session is open in a terminal, the message shows up there live, and when that session asks a question or wants permission, you can answer it from wherever you are.
 
 ## Quick start
 
@@ -32,6 +26,14 @@ deskbridge claude                    # use Claude Code as usual, now reachable l
 The npm package is `deskbridge-cli`; the command it installs is `deskbridge`. You need Node.js 20 or later. For a fixed address you also need a domain on Cloudflare; without one, the guide offers a free quick address.
 
 ![Setup guide: putting the computer online](https://raw.githubusercontent.com/ashwinsingh2007/deskbridge/main/docs/images/dashboard-setup-3.png)
+
+DeskBridge is a self-hosted [MCP](https://modelcontextprotocol.io) server that turns the AI coding sessions on a machine (Claude Code, Codex, Gemini CLI) into something any other AI can reach. Run it on a laptop, a desktop or a server, and Claude on your phone, ChatGPT, Cursor, or an agent running somewhere else can find those sessions, read them, ask them questions, hand them work and answer their questions, all through one connector. For example:
+
+- "Which of my sessions worked on the Razorpay webhook retries?"
+- "What did I decide in that session?"
+- "Send this to that session: add a test for the dead-letter table."
+
+If the session is open in a terminal, the message shows up there live, and when that session asks a question or wants permission, you can answer it from wherever you are.
 
 ## The problem
 
