@@ -205,8 +205,14 @@ describe('OAuth + MCP over HTTP', () => {
   it('runs the whole flow: login, token, tools, refresh, audit', async () => {
     const clientId = await register();
     const r = await login(clientId, PASSWORD);
-    expect(r.status).toBe(302);
-    const loc = new URL(r.headers.get('location')!);
+    // The code goes back by a plain navigation, not a form redirect, so a callback that
+    // redirects on to another site is not blocked by the sign-in page's form-action.
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-security-policy')).not.toContain('form-action');
+    const html = await r.text();
+    const href = /http-equiv="refresh" content="0;url=([^"]+)"/.exec(html)![1].replace(/&amp;/g, '&');
+    const loc = new URL(href);
+    expect(loc.origin + loc.pathname).toBe(redirect);
     expect(loc.searchParams.get('state')).toBe('xyz');
     const code = loc.searchParams.get('code')!;
 

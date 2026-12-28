@@ -269,7 +269,22 @@ export class BridgeAuthProvider implements OAuthServerProvider {
       const target = new URL(params.redirectUri);
       target.searchParams.set('code', code);
       if (params.state !== undefined) target.searchParams.set('state', params.state);
-      res.redirect(302, target.href);
+      // A browser checks form-action on every redirect after a form post, so a callback that
+      // redirects on to another site (Muse: agent.meta.ai -> muse.ai) would leave the user stuck
+      // here. Hand the code back with a plain navigation instead, which form-action does not cover.
+      if (target.protocol !== 'http:' && target.protocol !== 'https:') return void res.redirect(302, target.href);
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('Cache-Control', 'no-store');
+      const back = esc(target.href);
+      res.send(
+        page(
+          'Signed in',
+          `<meta http-equiv="refresh" content="0;url=${back}">
+<h1>Signed in</h1>
+<p>Going back to the app. If nothing happens, <a href="${back}">continue</a>.</p>`,
+        ),
+      );
     });
     return router;
   }
