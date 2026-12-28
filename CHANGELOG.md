@@ -2,6 +2,16 @@
 
 Notable changes to DeskBridge are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `DESKBRIDGE_REQUEST_LOG=1` writes one line per request to the service log (method, path, status, Accept header, whether a token was sent, the JSON-RPC method), to see what a new AI app sends while it connects. It never logs tokens, query strings or bodies.
+
+### Fixed
+
+- Sign-in no longer gets stuck on the password page for apps whose callback redirects on to another site, such as Meta's Muse (`agent.meta.ai` then `muse.ai`). Browsers check the page's `form-action` rule on every redirect after the form is posted, so DeskBridge now hands the code back with a plain navigation instead.
+
 ## 0.4.0 - 2026-12-22
 
 ### Added

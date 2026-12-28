@@ -20,6 +20,25 @@ export function buildMcpApp(publicUrlStr: string, provider: BridgeAuthProvider, 
   });
   app.set('trust proxy', 1);
 
+  // DESKBRIDGE_REQUEST_LOG=1: one line per request on stdout (the service log), to see what a new
+  // AI app sends while connecting. Never logs query strings, bodies or tokens: only the JSON-RPC method.
+  if (process.env.DESKBRIDGE_REQUEST_LOG === '1') {
+    app.use((req, res, next) => {
+      const t0 = Date.now();
+      const path = String(req.originalUrl || req.url).split('?')[0];
+      res.on('close', () => {
+        if (path === '/healthz') return;
+        const body: unknown = req.body;
+        const rpc = body && typeof body === 'object' ? ([] as unknown[]).concat(body).map((m) => (m as { method?: string } | null)?.method).filter(Boolean).join(',') : '';
+        const h = (name: string, n: number) => String(req.headers[name] ?? '').slice(0, n);
+        console.log(
+          `[req] ${new Date().toISOString()} ${req.method} ${path} ${res.statusCode} ${Date.now() - t0}ms auth=${req.headers.authorization ? 'yes' : 'no'} accept="${h('accept', 80)}" ct="${h('content-type', 40)}" rpc=${rpc} ua="${h('user-agent', 80)}"`,
+        );
+      });
+      next();
+    });
+  }
+
   app.get('/healthz', (_req, res) => {
     res.json({ ok: true, name: 'deskbridge', version: VERSION });
   });
