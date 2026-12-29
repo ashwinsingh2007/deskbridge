@@ -81,6 +81,8 @@ const ConfigSchema = z.object({
   /** Largest slice read_file returns in one call. */
   maxReadBytes: z.number().int().positive().default(200_000),
   /** send_to_session: runs a local AI tool headless. */
+  /** Shared memory: notes any allowed AI app can save and read (memory_* tools). */
+  memory: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
   send: z
     .object({
       /** Off until you turn it on: it lets a remote AI run tools on this computer. */

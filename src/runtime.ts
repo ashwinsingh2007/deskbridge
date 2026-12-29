@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { configPath, loadConfig, patchConfigFile, type Config } from './config.js';
+import { MemoryStore } from './memory.js';
 import { PathPolicy } from './paths.js';
 import { SessionStore } from './sessions.js';
 import { SearchIndex } from './search.js';
@@ -33,6 +34,7 @@ export class Runtime {
   readonly jobs: JobRunner;
   readonly acp: AcpManager;
   readonly provider: BridgeAuthProvider;
+  readonly memory: MemoryStore;
   readonly tunnel: TunnelManager;
   deps!: ToolDeps;
   private search?: SearchIndex;
@@ -48,6 +50,7 @@ export class Runtime {
     this.jobs = new JobRunner(this.cfg.dataDir, this.cfg.send);
     this.acp = new AcpManager(this.cfg.dataDir, [], { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent });
     this.provider = new BridgeAuthProvider(() => this.cfg, new AuthStore(this.cfg.dataDir));
+    this.memory = new MemoryStore(this.cfg.dataDir);
     this.tunnel = new TunnelManager(this.cfg.dataDir, this.cfg.port);
     this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;
     this.tunnel.on('url', (url: string) => this.setPublicUrl(url));
@@ -76,6 +79,8 @@ export class Runtime {
       acp: this.acp,
       live: new LiveRegistry(this.cfg.dataDir),
       clientName: (id) => this.provider.clientName(id),
+      memory: this.memory,
+      clientAllowed: (id) => this.provider.clientAllowed(id),
     };
     this.mcp = buildMcpApp(this.publicUrl, this.provider, this.deps);
   }
@@ -120,5 +125,6 @@ export class Runtime {
     this.acp.stopAll();
     this.tunnel.stop();
     if (this.indexTimer) clearInterval(this.indexTimer);
+    this.memory.close();
   }
 }

@@ -99,6 +99,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       runningJobs: rt.jobs.running(),
       signedInApps: rt.provider.listClients().filter((c) => c.signedIn).map((c) => c.name),
       allowAllApps: c.allowAllApps,
+      memory: { enabled: c.memory.enabled, notes: rt.memory.list({ limit: 200 }).length },
       pendingSignIns: access().rows.filter((r) => r.status === 'pending').map((r) => ({ host: r.host, name: r.name, lastAt: r.lastAt })),
       indexedSessions: rt.deps.search.size,
     };
@@ -142,6 +143,25 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       return access();
     }),
   );
+  // Shared memory: browse, search, edit and delete notes.
+  api.get(
+    '/memory',
+    wrap((req) => {
+      const q = String(req.query.q ?? '').trim();
+      const project = req.query.project ? String(req.query.project) : undefined;
+      return { enabled: rt.cfg.memory.enabled, indexed: rt.memory.indexed, notes: q ? rt.memory.search(q, { project, limit: 50 }) : rt.memory.list({ project, limit: 200 }) };
+    }),
+  );
+  api.get('/memory/:id', wrap((req) => rt.memory.get(String(req.params.id))));
+  api.post(
+    '/memory/:id',
+    wrap((req) => {
+      const b = req.body ?? {};
+      const tags = Array.isArray(b.tags) ? b.tags.map(String) : typeof b.tags === 'string' ? b.tags.split(',') : undefined;
+      return rt.memory.update(String(req.params.id), { content: b.content, title: b.title, project: b.project, tags }).note;
+    }),
+  );
+  api.post('/memory/:id/delete', wrap((req) => (rt.memory.delete(String(req.params.id)), { ok: true })));
   api.get('/activity', wrap((req) => rt.audit.tail(Math.min(Number(req.query.n) || 100, 500))));
   api.get('/jobs', wrap(() => rt.jobs.list(50)));
   api.post('/jobs/:id/cancel', wrap((req) => ({ ok: rt.jobs.cancel(String(req.params.id)) })));
@@ -213,6 +233,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       if (b.apps && typeof b.apps === 'object') patch.apps = b.apps;
       if (b.agents && typeof b.agents === 'object') patch.agents = b.agents;
       if (b.send && typeof b.send === 'object') patch.send = b.send;
+      if (b.memory && typeof b.memory.enabled === 'boolean') patch.memory = { enabled: b.memory.enabled };
       rt.apply(patch);
       return state();
     }),

@@ -154,6 +154,12 @@ export class BridgeAuthProvider implements OAuthServerProvider {
     return c.client_name ?? app?.label;
   }
 
+  /** Is this app still allowed to sign in (any of its redirect addresses)? Unknown ids are not. */
+  clientAllowed(clientId?: string): boolean {
+    const c = clientId ? this.store.state.clients[clientId] : undefined;
+    return !!c?.redirect_uris?.some((u) => signInDecision(String(u), this.cfg) === 'allowed');
+  }
+
   /** Signed-in apps, for the dashboard. */
   listClients() {
     const now = Date.now();

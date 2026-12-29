@@ -380,6 +380,16 @@ The dashboard writes `~/.deskbridge/config.json`; you rarely need to edit it. En
 
 Useful config keys: `send.permissionMode` (`plan`, `acceptEdits`, `auto`, `bypassPermissions`), `send.timeoutMinutes`, `send.maxConcurrent`, `send.maxBudgetUsd`, `send.markDestructive`, `send.liveMode`, `apps`, `allowedRedirectHosts` (extra hosts an app may sign in from, such as `agent.meta.ai` for Meta's Muse; easier from the dashboard's Allowed AI apps section), `blockedRedirectHosts`, `allowAllApps`, `agents.<id>.enabled`, `denyPatterns`.
 
+## Shared memory
+
+Different AIs, same memory. When you ask a connected app (Claude, ChatGPT, Muse, Cursor, Claude Code over MCP) to remember something, it can save a short note to DeskBridge, and another app can find it later.
+
+- Tools: `memory_save`, `memory_search`, `memory_read`, `memory_list`, `memory_update` and `memory_delete` (delete only with `confirm: true`).
+- Notes are markdown files with a small header (title, project, tags, which app saved it, dates) in `~/.deskbridge/memory/`, with a full-text index next to them. Nothing leaves your computer.
+- Apps are told to save only when you ask, to store summaries instead of transcripts, and never to store secrets. Things that look like keys, tokens or passwords are replaced with `[redacted]` before saving.
+- Only apps on your allowed list can use memory. An app you remove loses access at once.
+- Browse, search, edit and delete notes on the dashboard's Memory tab (http://127.0.0.1:8788), where you can also turn the feature off. Config key: `memory.enabled`.
+
 ## Shared folders
 
 Everything DeskBridge exposes is limited to the folders you share. Paths are resolved to their real location, so a symlink can't point outside. Sessions whose folder is outside are hidden. Files such as `.env`, `*.pem`, `*.key`, `id_rsa*`, `.ssh`, `.aws` and `credentials*` are never listed or read, and binary files are refused.
