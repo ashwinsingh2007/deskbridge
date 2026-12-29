@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help with setup
+    url: https://github.com/ashwinsingh2007/deskbridge#troubleshooting
+    about: Check the README's setup and troubleshooting sections first.
+  - name: Security issue
+    url: https://github.com/ashwinsingh2007/deskbridge/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
