@@ -12,6 +12,7 @@ import { ClaudeCodeAdapter } from '../src/agents/claude.js';
 import { hashPassword, verifyPassword } from '../src/auth.js';
 import { Runtime } from '../src/runtime.js';
 import { buildDashboard } from '../src/dashboard.js';
+import { normalizeHost, signInDecision, accessList } from '../src/apps.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'bridge-test-'));
 const root = join(tmp, 'root');
@@ -196,6 +197,26 @@ describe('OAuth + MCP over HTTP', () => {
     expect(r.status).not.toBe(200);
   });
 
+  it('asks to approve an unknown app on its own page, then lets it in once allowed, without a restart', async () => {
+    const cb = 'https://agent.example.ai/oauth/callback';
+    const clientId = await register(cb);
+    const r = await fetch(authorizeUrl(clientId, cb), { redirect: 'manual' });
+    expect(r.status).toBe(403);
+    expect(await r.text()).toContain('Approve this app in DeskBridge');
+    expect(rt.provider.signIns().find((a) => a.host === 'agent.example.ai')).toMatchObject({ allowed: false, clientName: 'test' });
+
+    rt.apply({ allowedRedirectHosts: ['agent.example.ai'] });
+    const ok = await fetch(authorizeUrl(clientId, cb));
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toContain('name="password"');
+
+    rt.apply({ allowedRedirectHosts: [], blockedRedirectHosts: ['agent.example.ai'], allowAllApps: true });
+    const blocked = await fetch(authorizeUrl(clientId, cb), { redirect: 'manual' });
+    expect(blocked.status).toBe(403);
+    expect(await blocked.text()).toContain('This app is blocked');
+    rt.apply({ blockedRedirectHosts: [], allowAllApps: false });
+  });
+
   it('rejects a wrong password', async () => {
     const clientId = await register();
     const r = await login(clientId, 'not it');
@@ -275,6 +296,36 @@ describe('OAuth + MCP over HTTP', () => {
   });
 });
 
+describe('allowed apps', () => {
+  const cfg = { apps: { claude: true }, allowedRedirectHosts: ['agent.meta.ai'], blockedRedirectHosts: ['bad.example'], allowAllApps: false };
+  it('normalizes hosts and refuses junk', () => {
+    expect(normalizeHost(' https://Agent.Meta.AI/api/cb?x=1 ')).toBe('agent.meta.ai');
+    expect(normalizeHost('localhost')).toBe('localhost');
+    for (const bad of ['*.meta.ai', 'meta', 'a b.com', '', 'http://']) expect(() => normalizeHost(bad)).toThrow();
+  });
+  it('decides each sign-in', () => {
+    expect(signInDecision('https://claude.ai/api/mcp/auth_callback', cfg)).toBe('allowed');
+    expect(signInDecision('https://agent.meta.ai/cb', cfg)).toBe('allowed');
+    expect(signInDecision('https://new.example/cb', cfg)).toBe('pending');
+    expect(signInDecision('https://x.bad.example/cb', cfg)).toBe('blocked');
+    expect(signInDecision('http://agent.meta.ai/cb', cfg)).toBe('insecure');
+    expect(signInDecision('https://new.example/cb', { ...cfg, allowAllApps: true })).toBe('allowed');
+    expect(signInDecision('https://bad.example/cb', { ...cfg, allowAllApps: true })).toBe('blocked');
+  });
+  it('lists pending first, then allowed, then blocked', () => {
+    const at = (host: string, lastAt: string) => ({ host, redirectUri: `https://${host}/cb`, firstAt: lastAt, lastAt, count: 1, allowed: false, clientName: host === 'new.example' ? 'New' : undefined });
+    const rows = accessList(cfg, [at('new.example', '2026-12-29T01:00:00Z'), at('claude.ai', '2026-12-29T02:00:00Z')]);
+    expect(rows.map((r) => [r.host, r.status])).toEqual([
+      ['new.example', 'pending'],
+      ['claude.ai', 'allowed'],
+      ['agent.meta.ai', 'allowed'],
+      ['bad.example', 'blocked'],
+    ]);
+    expect(rows[0].name).toBe('New');
+    expect(rows.find((r) => r.host === 'claude.ai')).toMatchObject({ app: 'claude', added: false });
+  });
+});
+
 describe('dashboard', () => {
   it('needs the key, checks the host, and refuses writes without the header', async () => {
     const port = 20500 + Math.floor(Math.random() * 1000);
@@ -302,6 +353,22 @@ describe('dashboard', () => {
       const ok = await fetch(`${base}/api/password`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-deskbridge': '1' }, body: JSON.stringify({ password: PASSWORD }) });
       expect(ok.status).toBe(200);
       expect(rt.cfg.passwordHash).toBeTruthy();
+      // Allowed AI apps: saved to the config and applied at once.
+      const post = (body: unknown) => fetch(`${base}/api/access`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-deskbridge': '1' }, body: JSON.stringify(body) });
+      let a = await (await post({ action: 'allow', host: 'https://agent.meta.ai/api/hatch/oauth/callback' })).json();
+      expect(rt.cfg.allowedRedirectHosts).toEqual(['agent.meta.ai']);
+      expect(a.rows.find((r: { host: string }) => r.host === 'agent.meta.ai').status).toBe('allowed');
+      await post({ action: 'allow', host: 'chatgpt.com' });
+      expect(rt.cfg.apps.chatgpt).toBe(true);
+      a = await (await post({ action: 'block', host: 'agent.meta.ai' })).json();
+      expect(rt.cfg.allowedRedirectHosts).toEqual([]);
+      expect(rt.cfg.blockedRedirectHosts).toEqual(['agent.meta.ai']);
+      await post({ action: 'remove', host: 'agent.meta.ai' });
+      expect(rt.cfg.blockedRedirectHosts).toEqual([]);
+      await post({ allowAll: true });
+      expect(rt.cfg.allowAllApps).toBe(true);
+      expect(JSON.parse(readFileSync(cfgFile, 'utf8')).allowAllApps).toBe(true);
+      expect((await post({ action: 'allow', host: '*.evil' })).status).toBe(400);
       // DNS rebinding: a foreign Host header is refused even with the cookie.
       const { request } = await import('node:http');
       const status = await new Promise<number>((res) => {

@@ -378,7 +378,7 @@ The dashboard writes `~/.deskbridge/config.json`; you rarely need to edit it. En
 | `DESKBRIDGE_CONFIG` | A different config file |
 | `DESKBRIDGE_REQUEST_LOG` | Set to `1` to log each request (no tokens or query strings), to debug a new app's connection |
 
-Useful config keys: `send.permissionMode` (`plan`, `acceptEdits`, `auto`, `bypassPermissions`), `send.timeoutMinutes`, `send.maxConcurrent`, `send.maxBudgetUsd`, `send.markDestructive`, `send.liveMode`, `apps`, `allowedRedirectHosts` (extra hosts an app may sign in from, such as `agent.meta.ai` for Meta's Muse), `agents.<id>.enabled`, `denyPatterns`.
+Useful config keys: `send.permissionMode` (`plan`, `acceptEdits`, `auto`, `bypassPermissions`), `send.timeoutMinutes`, `send.maxConcurrent`, `send.maxBudgetUsd`, `send.markDestructive`, `send.liveMode`, `apps`, `allowedRedirectHosts` (extra hosts an app may sign in from, such as `agent.meta.ai` for Meta's Muse; easier from the dashboard's Allowed AI apps section), `blockedRedirectHosts`, `allowAllApps`, `agents.<id>.enabled`, `denyPatterns`.
 
 ## Shared folders
 

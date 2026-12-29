@@ -160,6 +160,7 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
 
   <!-- DASHBOARD -->
   <section id="dash" class="hidden">
+    <div id="pendingBanner"></div>
     <div class="stats" id="stats"></div>
     <div class="card" id="connectCard"></div>
     <nav class="tabs" id="tabs">
@@ -190,6 +191,13 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
     </div>
 
     <div data-panel="apps" class="hidden">
+      <div class="card">
+        <h2>Allowed AI apps</h2>
+        <p class="lead">Apps that may ask to sign in, by the address their sign-in returns to. An app that tries before you allow it shows up here to approve. Every app still needs your password.</p>
+        <div class="setting"><div><b>Allow all apps</b><div class="meta">Any app can then ask to sign in without approval here. Your password still protects every sign-in, but anyone who has it can connect from any app.</div></div><label class="switch"><input type="checkbox" id="allowAll"><span></span></label></div>
+        <div class="list" id="access" style="margin-top:8px"></div>
+        <div class="row" style="margin-top:12px"><input type="text" id="hostIn" placeholder="Add an app's address, e.g. agent.meta.ai"><button class="btn" id="hostAdd">Allow</button></div>
+      </div>
       <div class="card">
         <h2>Connected apps</h2>
         <p class="lead">Apps that signed in with your password. Sign one out to cut it off at once.</p>
@@ -495,6 +503,13 @@ function renderDash() {
   ].map(([k, v, s]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
   renderConnect();
   renderSettings();
+  renderPending();
+}
+
+/** Apps that tried to sign in and wait for approval, with one-click Allow. */
+function renderPending() {
+  const p = S.pendingSignIns || [];
+  $('#pendingBanner').innerHTML = p.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> (${esc(r.host)}) wants to connect. Allow it, then finish the sign-in in that app.</div><button class="btn sm primary" data-access="allow" data-host="${esc(r.host)}">Allow</button><button class="btn sm" data-access="block" data-host="${esc(r.host)}">Block</button></div>`).join('');
 }
 
 /** Top card: the address when everything works, otherwise what is left to do, with a button for each step. */
@@ -558,6 +573,20 @@ async function loadClients() {
   const list = await api('/clients');
   $('#clients').innerHTML = list.length ? list.map((c) => `<div class="item"><div class="avatar">${esc(c.name[0])}</div><div class="main"><b>${esc(c.name)}</b><div class="meta">${c.signedIn ? 'Signed in' : 'Signed out'} · last used ${esc(ago(c.lastSeen))}</div></div><button class="btn sm danger" data-revoke="${esc(c.clientId)}">Sign out</button></div>`).join('') : `<div class="empty"><b>No apps yet</b>Add your connector address to Claude to connect it.</div>`;
 }
+const STATUS = { allowed: ['Allowed', 'ok'], pending: ['Waiting for approval', 'warn'], blocked: ['Blocked', 'bad'] };
+async function loadAccess() {
+  const a = await api('/access');
+  $('#allowAll').checked = a.allowAll;
+  $('#access').innerHTML = a.rows.length ? a.rows.map((r) => {
+    const btns = [];
+    if (r.status !== 'allowed') btns.push(`<button class="btn sm ${r.status === 'pending' ? 'primary' : ''}" data-access="allow" data-host="${esc(r.host)}">Allow</button>`);
+    if (r.status === 'pending') btns.push(`<button class="btn sm" data-access="block" data-host="${esc(r.host)}">Block</button>`);
+    if (r.added || (r.status !== 'allowed' && !r.app)) btns.push(`<button class="btn sm danger" data-access="remove" data-host="${esc(r.host)}">Remove</button>`);
+    const meta = r.app && r.status === 'allowed' && !r.added ? 'Built-in app, switched on below' : r.lastAt ? 'Last tried ' + ago(r.lastAt) : 'Added by you';
+    return `<div class="item"><div class="avatar">${esc(r.name[0] || '?')}</div><div class="main"><b>${esc(r.name)} <span class="pill ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span></b><div class="meta"><code>${esc(r.host)}</code> · ${esc(meta)}</div></div>${btns.join('')}</div>`;
+  }).join('') : '<div class="empty"><b>No apps yet</b>When an app tries to sign in, it shows up here.</div>';
+}
+async function setAccess(body, msg) { await api('/access', body); await refresh(); if (!$('[data-panel=apps]').classList.contains('hidden')) await loadAccess(); toast(msg); }
 async function loadSessions(q = '') {
   $('#sessions').innerHTML = '<div class="empty">Loading…</div>';
   const list = await api('/sessions?q=' + encodeURIComponent(q));
@@ -566,7 +595,7 @@ async function loadSessions(q = '') {
 function showTab(tab) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
-  if (tab === 'apps') loadClients().catch((e) => toast(e.message));
+  if (tab === 'apps') Promise.all([loadClients(), loadAccess()]).catch((e) => toast(e.message));
   if (tab === 'sessions' && !$('#sessions').children.length) loadSessions().catch((e) => toast(e.message));
   if (tab === 'jobs') api('/jobs').then(renderJobs).catch((e) => toast(e.message));
 }
@@ -576,7 +605,7 @@ async function addFolder(path) { const c = await api('/folders/check', { path })
 
 // ---------- events ----------
 document.addEventListener('click', async (e) => {
-  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],button');
+  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],[data-access],button');
   if (!el) return;
   const d = el.dataset;
   if (d.step) { e.preventDefault(); return next(+d.step); }
@@ -592,6 +621,7 @@ document.addEventListener('click', async (e) => {
   if (d.copy) return navigator.clipboard.writeText(S.connectorUrl).then(() => toast('Copied. Paste it into Claude.'));
   if (d.revoke) return busy(el, async () => { await api(`/clients/${d.revoke}/revoke`, {}); toast('Signed out'); await loadClients(); await refresh(); });
   if (d.cancel) return busy(el, () => api(`/jobs/${d.cancel}/cancel`, {}));
+  if (d.access) return busy(el, () => setAccess({ action: d.access, host: d.host }, { allow: 'Allowed. Finish the sign-in in the app.', block: 'Blocked', remove: 'Removed' }[d.access]));
   switch (el.id) {
     case 'pwSave': return busy(el, async () => {
       const a = $('#pw1').value, b = $('#pw2').value;
@@ -609,6 +639,7 @@ document.addEventListener('click', async (e) => {
     case 'finish': return goDash();
     case 'toSetup': view = 'wizard'; step = done().findIndex((x) => !x) + 1 || 1; return render();
     case 'toDash': return goDash();
+    case 'hostAdd': return busy(el, async () => { await setAccess({ action: 'allow', host: $('#hostIn').value }, 'Allowed'); $('#hostIn').value = ''; });
     case 'search': return loadSessions($('#q').value).catch((x) => toast(x.message));
     case 'revokeAll': if (!confirm('Sign every connected app out?')) return; return busy(el, async () => { const r = await api('/revoke-all', {}); toast(`${r.revoked} sign-ins removed`); await loadClients(); await refresh(); });
     case 'setPwSave': return busy(el, async () => { const r = await api('/password', { password: $('#setPw').value }); $('#setPw').value = ''; await refresh(); toast(r.revoked ? 'Password changed. Apps must sign in again.' : 'Password saved'); });
@@ -620,6 +651,10 @@ document.addEventListener('change', (e) => {
   const run = (p) => p.catch((x) => { toast(x.message); render(); });
   if (d.app) run(save({ apps: { ...Object.fromEntries(S.apps.map((a) => [a.id, a.enabled])), [d.app]: i.checked } }));
   if (d.agent) run(save({ agents: { [d.agent]: { enabled: i.checked } } }));
+  if (i.id === 'allowAll') {
+    if (i.checked && !confirm('Allow all apps? Any app can then ask to sign in. Each one still needs your password.')) { i.checked = false; return; }
+    run(setAccess({ allowAll: i.checked }, i.checked ? 'Any app may now ask to sign in' : 'Only allowed apps may sign in'));
+  }
   if (i.id === 'sendOn') run(save({ send: { enabled: i.checked } }, i.checked ? 'Sending tasks is on' : 'Sending tasks is off'));
   if (i.id === 'mode') run(save({ send: { permissionMode: i.value } }));
   if (i.id === 'destructive') run(save({ send: { markDestructive: i.checked } }, i.checked ? 'Apps will ask before every task' : 'Apps may remember "Always allow". Update it in Claude.'));
@@ -627,7 +662,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => { if (e.target.id === 'host') hostTyped(e.target.value); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave' };
+  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave', hostIn: 'hostAdd' };
   const id = map[e.target.id]; if (id) $('#' + id)?.click();
 });
 
@@ -646,6 +681,7 @@ document.addEventListener('keydown', (e) => {
   ev.addEventListener('activity', (m) => { const list = $('#activity'); if (list.querySelector('.empty')) list.innerHTML = ''; list.insertAdjacentHTML('afterbegin', activityItem(JSON.parse(m.data))); });
   ev.addEventListener('job', () => { if (!$('[data-panel=jobs]').classList.contains('hidden')) api('/jobs').then(renderJobs); });
   ev.addEventListener('tunnel', () => refresh().catch(() => {}));
+  ev.addEventListener('signin', () => { refresh().catch(() => {}); if (!$('[data-panel=apps]').classList.contains('hidden')) loadAccess().catch(() => {}); });
 })();
 </script>
 </body>
