@@ -46,8 +46,12 @@ export class JarvisPairing {
   private paired: Pairing[] = [];
   private recent: number[] = [];
 
-  constructor(dataDir: string) {
-    this.file = join(dataDir, 'jarvis.json');
+  /** file: where paired apps are kept; prefix: how their tokens start (dbj_ for Jarvis, dbd_ for devices). */
+  constructor(
+    dataDir: string,
+    private opts: { file?: string; prefix?: string; defaultName?: string } = {},
+  ) {
+    this.file = join(dataDir, opts.file ?? 'jarvis.json');
     if (existsSync(this.file)) this.paired = (JSON.parse(readFileSync(this.file, 'utf8')) as { paired?: Pairing[] }).paired ?? [];
   }
 
@@ -70,7 +74,7 @@ export class JarvisPairing {
       throw Object.assign(new Error('Too many pairing requests. Try again in a minute.'), { status: 429 });
     }
     this.recent.push(now);
-    const r: PairRequest = { id: randomUUID(), code: String(randomInt(0, 1_000_000)).padStart(6, '0'), name: name.slice(0, 60) || 'Jarvis', origin, createdAt: now, status: 'pending' };
+    const r: PairRequest = { id: randomUUID(), code: String(randomInt(0, 1_000_000)).padStart(6, '0'), name: name.slice(0, 60) || (this.opts.defaultName ?? 'Jarvis'), origin, createdAt: now, status: 'pending' };
     this.requests.set(r.id, r);
     this.events.emit('change');
     return r;
@@ -100,7 +104,7 @@ export class JarvisPairing {
     if (!r || r.status !== 'pending') throw new Error('That pairing request has expired. Start it again from Jarvis.');
     r.status = allow ? 'approved' : 'denied';
     if (allow) {
-      const token = 'dbj_' + randomBytes(32).toString('base64url');
+      const token = (this.opts.prefix ?? 'dbj_') + randomBytes(32).toString('base64url');
       r.token = token;
       this.paired.push({ id: randomUUID(), name: r.name, origin: r.origin, tokenHash: sha256(token), createdAt: new Date().toISOString() });
       this.save();

@@ -395,6 +395,25 @@ Different AIs, same memory. When you ask a connected app (Claude, ChatGPT, Muse,
 - Only apps on your allowed list can use memory. An app you remove loses access at once.
 - Browse, search, edit and delete notes on the dashboard's Memory tab (http://127.0.0.1:8788), where you can also turn the feature off. Config key: `memory.enabled`.
 
+## Expose a local app to your phone
+
+`deskbridge expose <port> --name <name>` makes a local app (say a server on port 3000) reachable from anywhere at `https://<your address>/x/<name>/`, through the tunnel DeskBridge already runs. Only devices you pair can use it.
+
+```sh
+deskbridge expose 3000 --name jarvis   # https://your-tunnel.example.com/x/jarvis/  ->  127.0.0.1:3000
+deskbridge expose list
+deskbridge expose remove jarvis
+```
+
+Pairing a device (for example a phone app):
+
+1. `POST /x/pair` with `{"name": "My phone"}` returns `{requestId, code, expiresInSeconds}`. The app shows the 6-digit code.
+2. The DeskBridge dashboard (Connected apps, Phones and devices) shows the same code with Allow and Deny.
+3. The app polls `GET /x/pair/{requestId}` until it gets `{"status": "approved", "token": "dbd_..."}` (only once), `denied` or `expired`.
+4. Every request to `/x/<name>/...` sends `Authorization: Bearer <token>`, WebSockets included. `GET /x` lists what the device may reach. Revoke a device from the dashboard at any time.
+
+DeskBridge strips the token before forwarding, sets `X-Forwarded-Prefix: /x/<name>`, keeps redirects under the prefix, and only ever forwards to `127.0.0.1`. Changes made with `deskbridge expose` apply to a running DeskBridge within a second.
+
 ## Jarvis mode (local API)
 
 A local-only API for the Jarvis app, at `http://127.0.0.1:8789/jarvis/v1`. It listens on this computer only and is never sent through the tunnel. Browser pages are accepted only from `localhost` or `127.0.0.1` origins (add others with `jarvis.origins`). Turn it off on the dashboard (Connected apps, Jarvis) or with `jarvis.enabled: false`.

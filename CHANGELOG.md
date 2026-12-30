@@ -2,6 +2,12 @@
 
 Notable changes to DeskBridge are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `deskbridge expose <port> --name <name>`: reach a local app from anywhere at `<your address>/x/<name>/` through the existing tunnel, HTTP and WebSockets. Only devices paired with a 6-digit code you allow in the dashboard get through; their tokens can be revoked there. `expose list` and `expose remove <name>`; changes apply to a running DeskBridge without a restart.
+
 ## 0.5.1 - 2026-12-30
 
 ### Fixed

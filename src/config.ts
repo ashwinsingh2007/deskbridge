@@ -87,6 +87,8 @@ const ConfigSchema = z.object({
   /** Largest slice read_file returns in one call. */
   maxReadBytes: z.number().int().positive().default(200_000),
   /** send_to_session: runs a local AI tool headless. */
+  /** Local ports reachable through your address at /x/<name>/, for paired devices only (deskbridge expose). */
+  expose: z.array(z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/), port: z.number().int().min(1).max(65535) })).default([]),
   /** Shared memory: notes any allowed AI app can save and read (memory_* tools). */
   memory: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
   send: z

@@ -12,6 +12,7 @@ import { AuthStore, hashPassword } from './auth.js';
 import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
 import { buildJarvisApi } from './jarvis.js';
+import { buildExpose, EXPOSE_NAME } from './expose.js';
 import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
 import { install, uninstall, autostartStatus, setAutostart } from './service.js';
 import { VERSION } from './version.js';
@@ -27,6 +28,8 @@ Usage: deskbridge [command]
   start            Start the server and open the dashboard (default)
     --no-open      Do not open the browser
   dashboard        Open the dashboard of a running DeskBridge
+  expose <port> --name <name>  Reach a local port from anywhere at <your address>/x/<name>/,
+                   only for devices you pair in the dashboard. expose list | expose remove <name>
   autostart on|off|status  Start DeskBridge when you log in (on after the first start;
                    add --open to also open the dashboard). Off stops it at the next login
   install          Start DeskBridge in the background now and at every login
@@ -73,6 +76,34 @@ async function askHidden(question: string): Promise<string> {
   rl.close();
   process.stdout.write('\n');
   return answer;
+}
+
+function exposeCommand(args: string[]) {
+  const cfg = loadConfig();
+  const base = cfg.tunnel.mode === 'named' && cfg.tunnel.hostname ? `https://${cfg.tunnel.hostname}` : (cfg.publicUrl ?? `http://127.0.0.1:${cfg.port}`);
+  const list = cfg.expose;
+  const show = () => {
+    if (!list.length) return console.log('Nothing exposed. Example: deskbridge expose 3000 --name jarvis');
+    for (const e of list) console.log(`  ${e.name}  127.0.0.1:${e.port}  ->  ${base}/x/${e.name}/`);
+  };
+  const sub = args[0] ?? 'list';
+  if (sub === 'list') return show();
+  if (sub === 'remove') {
+    const name = args[1];
+    if (!list.some((e) => e.name === name)) throw new Error(`Nothing is exposed as "${name}"`);
+    patchConfigFile({ expose: list.filter((e) => e.name !== name) });
+    return console.log(`Removed ${name}.`);
+  }
+  const port = Number(sub);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Usage: deskbridge expose <port> --name <name>  |  expose list  |  expose remove <name>');
+  if (port === cfg.port || port === cfg.dashboardPort || port === cfg.jarvis.port) throw new Error(`Port ${port} is DeskBridge's own; pick the port of the app you want to reach.`);
+  const i = args.indexOf('--name');
+  const name = (i >= 0 ? args[i + 1] : `port-${port}`)?.toLowerCase() ?? '';
+  if (!EXPOSE_NAME.test(name)) throw new Error('Use a short name of letters, digits and dashes, e.g. --name jarvis');
+  patchConfigFile({ expose: [...list.filter((e) => e.name !== name), { name, port }] });
+  console.log(`Exposed 127.0.0.1:${port} as ${base}/x/${name}/`);
+  console.log('Only paired devices can reach it: the app calls POST /x/pair, and you allow its code in the dashboard (Connected apps).');
+  if (cfg.tunnel.mode === 'none') console.log('This computer is not online yet: run deskbridge tunnel <host> first to reach it from anywhere.');
 }
 
 function autostartCommand(args: string[]) {
@@ -129,8 +160,14 @@ async function start(open: boolean) {
   const autostartNote = firstRunAutostart();
   const rt = new Runtime();
   const mcp = express();
+  // Exposed ports (/x/...) first: they need the raw request body, which the MCP app would parse.
+  const expose = buildExpose({ devices: rt.devices, exposures: () => rt.exposures() });
+  mcp.use(expose.router);
   mcp.use(rt.handler);
-  mcp.listen(cfg.port, '127.0.0.1');
+  const mcpServer = mcp.listen(cfg.port, '127.0.0.1');
+  mcpServer.on('upgrade', (req, socket, head) => {
+    if (!expose.upgrade(req, socket, head)) socket.destroy();
+  });
   const jport = cfg.jarvis.port;
   if (await portFree(jport)) {
     buildJarvisApi({ port: jport, pairing: rt.jarvis, deps: () => rt.deps, origins: () => rt.cfg.jarvis.origins, enabled: () => rt.cfg.jarvis.enabled }).listen(jport, '127.0.0.1');
@@ -275,6 +312,8 @@ async function main() {
       return approvalsCommand(rest);
     case 'autostart':
       return autostartCommand(rest);
+    case 'expose':
+      return exposeCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':

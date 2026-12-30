@@ -201,6 +201,12 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
 
     <div data-panel="apps" class="hidden">
       <div class="card">
+        <h2>Phones and devices</h2>
+        <p class="lead">Devices you pair can reach the local apps you expose with <code>deskbridge expose &lt;port&gt; --name &lt;name&gt;</code>, at your address under <code>/x/&lt;name&gt;/</code>. Allow a device only if it shows the same code.</p>
+        <div class="meta" id="exposedList" style="margin-bottom:8px"></div>
+        <div class="list" id="deviceList"></div>
+      </div>
+      <div class="card">
         <h2>Jarvis on this computer</h2>
         <p class="lead">The Jarvis app talks to DeskBridge on this computer only (port <span id="jPort"></span>). When it asks to pair, check that the code matches the one Jarvis shows, then allow it.</p>
         <div class="setting"><div><b>Jarvis mode</b><div class="meta">Lets a paired Jarvis list sessions, send tasks and run local AI tools in your shared folders.</div></div><label class="switch"><input type="checkbox" id="jarvisOn"><span></span></label></div>
@@ -521,7 +527,15 @@ function renderDash() {
   renderPending();
   renderJarvis();
 }
+function renderDevices() {
+  const d = S.devices; if (!d || !$('#deviceList')) return;
+  $('#exposedList').innerHTML = d.exposed.length ? 'Exposed: ' + d.exposed.map((e) => `<code>${esc(e.name)}</code> (port ${esc(e.port)})`).join(', ') : 'Nothing exposed yet.';
+  const rows = d.pending.map((r) => `<div class="item"><div class="avatar">${esc(r.name[0] || 'D')}</div><div class="main"><b>${esc(r.name)} <span class="pill warn">Code ${esc(r.code)}</span></b><div class="meta">Wants to pair</div></div><button class="btn sm primary" data-jarvis="${esc(r.id)}" data-kind="devices" data-allow="1">Allow</button><button class="btn sm" data-jarvis="${esc(r.id)}" data-kind="devices" data-allow="0">Deny</button></div>`)
+    .concat(d.paired.map((p) => `<div class="item"><div class="avatar">${esc(p.name[0] || 'D')}</div><div class="main"><b>${esc(p.name)} <span class="pill ok">Paired</span></b><div class="meta">Since ${esc(ago(p.createdAt))}</div></div><button class="btn sm danger" data-jrevoke="${esc(p.id)}" data-kind="devices">Revoke</button></div>`));
+  $('#deviceList').innerHTML = rows.join('') || '<div class="empty"><b>No devices</b>Pair one from its app.</div>';
+}
 function renderJarvis() {
+  renderDevices();
   const j = S.jarvis; if (!j || !$('#jarvisList')) return;
   $('#jPort').textContent = j.port; $('#jarvisOn').checked = j.enabled;
   const rows = j.pending.map((r) => `<div class="item"><div class="avatar">J</div><div class="main"><b>${esc(r.name)} <span class="pill warn">Code ${esc(r.code)}</span></b><div class="meta">Wants to pair${r.origin ? ' from ' + esc(r.origin) : ''}</div></div><button class="btn sm primary" data-jarvis="${esc(r.id)}" data-allow="1">Allow</button><button class="btn sm" data-jarvis="${esc(r.id)}" data-allow="0">Deny</button></div>`)
@@ -532,8 +546,9 @@ function renderJarvis() {
 /** Apps that tried to sign in and wait for approval, with one-click Allow. */
 function renderPending() {
   const p = S.pendingSignIns || [];
-  const jp = (S.jarvis && S.jarvis.pending) || [];
-  $('#pendingBanner').innerHTML = jp.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> wants to pair with DeskBridge. Code <b>${esc(r.code)}</b>. Allow only if Jarvis shows the same code.</div><button class="btn sm primary" data-jarvis="${esc(r.id)}" data-allow="1">Allow</button><button class="btn sm" data-jarvis="${esc(r.id)}" data-allow="0">Deny</button></div>`).join('') + p.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> (${esc(r.host)}) wants to connect. Allow it, then finish the sign-in in that app.</div><button class="btn sm primary" data-access="allow" data-host="${esc(r.host)}">Allow</button><button class="btn sm" data-access="block" data-host="${esc(r.host)}">Block</button></div>`).join('');
+  const dp = (S.devices && S.devices.pending) || [];
+  const jp = ((S.jarvis && S.jarvis.pending) || []).map((r) => ({ ...r, kind: 'jarvis' })).concat(dp.map((r) => ({ ...r, kind: 'devices' })));
+  $('#pendingBanner').innerHTML = jp.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> wants to pair with DeskBridge. Code <b>${esc(r.code)}</b>. Allow only if Jarvis shows the same code.</div><button class="btn sm primary" data-jarvis="${esc(r.id)}" data-kind="${r.kind}" data-allow="1">Allow</button><button class="btn sm" data-jarvis="${esc(r.id)}" data-kind="${r.kind}" data-allow="0">Deny</button></div>`).join('') + p.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> (${esc(r.host)}) wants to connect. Allow it, then finish the sign-in in that app.</div><button class="btn sm primary" data-access="allow" data-host="${esc(r.host)}">Allow</button><button class="btn sm" data-access="block" data-host="${esc(r.host)}">Block</button></div>`).join('');
 }
 
 /** Top card: the address when everything works, otherwise what is left to do, with a button for each step. */
@@ -657,8 +672,8 @@ document.addEventListener('click', async (e) => {
   if (d.revoke) return busy(el, async () => { await api(`/clients/${d.revoke}/revoke`, {}); toast('Signed out'); await loadClients(); await refresh(); });
   if (d.cancel) return busy(el, () => api(`/jobs/${d.cancel}/cancel`, {}));
   if (d.mem && !e.target.closest('#memEdit')) { memOpen = memOpen === d.mem ? null : d.mem; return loadMemory().catch((x) => toast(x.message)); }
-  if (d.jarvis) return busy(el, async () => { S = await api('/jarvis/requests/' + d.jarvis, { allow: d.allow === '1' }); render(); toast(d.allow === '1' ? 'Jarvis paired' : 'Pairing denied'); });
-  if (d.jrevoke) { if (!confirm('Revoke this Jarvis? It will have to pair again.')) return; return busy(el, async () => { await api('/jarvis/paired/' + d.jrevoke + '/revoke', {}); await refresh(); toast('Revoked'); }); }
+  if (d.jarvis) return busy(el, async () => { S = await api('/' + (d.kind || 'jarvis') + '/requests/' + d.jarvis, { allow: d.allow === '1' }); render(); toast(d.allow === '1' ? 'Jarvis paired' : 'Pairing denied'); });
+  if (d.jrevoke) { if (!confirm('Revoke this Jarvis? It will have to pair again.')) return; return busy(el, async () => { await api('/' + (d.kind || 'jarvis') + '/paired/' + d.jrevoke + '/revoke', {}); await refresh(); toast('Revoked'); }); }
   if (d.access) return busy(el, () => setAccess({ action: d.access, host: d.host }, { allow: 'Allowed. Finish the sign-in in the app.', block: 'Blocked', remove: 'Removed' }[d.access]));
   switch (el.id) {
     case 'pwSave': return busy(el, async () => {

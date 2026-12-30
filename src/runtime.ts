@@ -1,6 +1,8 @@
 import type { RequestHandler } from 'express';
 import { configPath, loadConfig, patchConfigFile, type Config } from './config.js';
 import { MemoryStore } from './memory.js';
+import { statSync } from 'node:fs';
+import type { Exposure } from './expose.js';
 import { JarvisPairing } from './jarvis.js';
 import { PathPolicy } from './paths.js';
 import { SessionStore } from './sessions.js';
@@ -37,6 +39,10 @@ export class Runtime {
   readonly provider: BridgeAuthProvider;
   readonly memory: MemoryStore;
   readonly jarvis: JarvisPairing;
+  /** Phones and other apps paired for exposed ports (deskbridge expose). */
+  readonly devices: JarvisPairing;
+  private cfgMtime = 0;
+  private cfgChecked = 0;
   readonly tunnel: TunnelManager;
   deps!: ToolDeps;
   private search?: SearchIndex;
@@ -54,6 +60,8 @@ export class Runtime {
     this.provider = new BridgeAuthProvider(() => this.cfg, new AuthStore(this.cfg.dataDir));
     this.memory = new MemoryStore(this.cfg.dataDir);
     this.jarvis = new JarvisPairing(this.cfg.dataDir);
+    this.devices = new JarvisPairing(this.cfg.dataDir, { file: 'devices.json', prefix: 'dbd_', defaultName: 'Phone' });
+    this.cfgMtime = this.mtime();
     this.tunnel = new TunnelManager(this.cfg.dataDir, this.cfg.port);
     this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;
     this.tunnel.on('url', (url: string) => this.setPublicUrl(url));
@@ -88,6 +96,35 @@ export class Runtime {
     this.mcp = buildMcpApp(this.publicUrl, this.provider, this.deps);
   }
 
+  private mtime(): number {
+    try {
+      return statSync(this.path).mtimeMs;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Pick up config changes made outside the dashboard (deskbridge expose), at most once a second. */
+  reloadIfChanged(): void {
+    const now = Date.now();
+    if (now - this.cfgChecked < 1000) return;
+    this.cfgChecked = now;
+    const m = this.mtime();
+    if (!m || m === this.cfgMtime) return;
+    this.cfgMtime = m;
+    try {
+      this.cfg = loadConfig(this.path);
+      this.build();
+    } catch {
+      // a half-written or invalid file: keep the settings in use
+    }
+  }
+
+  exposures(): Exposure[] {
+    this.reloadIfChanged();
+    return this.cfg.expose;
+  }
+
   /** Stable request handler for the MCP port. */
   handler: RequestHandler = (req, res, next) => this.mcp(req, res, next);
 
@@ -105,6 +142,7 @@ export class Runtime {
   apply(patch: Record<string, unknown>): Config {
     const tunnelBefore = JSON.stringify(this.cfg.tunnel);
     this.cfg = patchConfigFile(patch, this.path);
+    this.cfgMtime = this.mtime();
     if (JSON.stringify(this.cfg.tunnel) !== tunnelBefore) {
       if (this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname) this.publicUrl = `https://${this.cfg.tunnel.hostname}`;
       if (this.cfg.tunnel.mode === 'none') this.publicUrl = this.cfg.publicUrl;
