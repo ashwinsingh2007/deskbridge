@@ -11,8 +11,9 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 - Shared memory: any allowed AI app can save a note (`memory_save`) and any other can find and read it later (`memory_search`, `memory_read`, `memory_list`, `memory_update`, `memory_delete` with a confirm flag). Notes are markdown files in `~/.deskbridge/memory/` with a SQLite full-text index; likely secrets are redacted. A Memory tab on the dashboard browses, searches, edits and deletes notes, and turns the feature on or off.
 - Dashboard, Connected apps: a new "Allowed AI apps" section. It lists every app that tried to sign in, by the host its sign-in returns to, with Allow, Block and Remove buttons, a field to add a host by hand, and an "Allow all apps" switch (each sign-in still needs your password). Changes save to the config and apply at once, with no restart, and signed-in apps stay connected.
 - An app that tries to sign in before you allowed it now gets a DeskBridge page that says to approve it in the dashboard, instead of an "invalid request" error. The page carries on by itself once you press Allow, and the dashboard shows the request at the top with a one-click Allow.
-
 - `DESKBRIDGE_REQUEST_LOG=1` writes one line per request to the service log (method, path, status, Accept header, whether a token was sent, the JSON-RPC method), to see what a new AI app sends while it connects. It never logs tokens, query strings or bodies.
+- Contributing guide, code of conduct, security policy, changelog and pull request template.
+- CI on macOS and Ubuntu, and Dependabot updates.
 
 ### Fixed
 
