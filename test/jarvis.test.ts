@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { request } from 'node:http';
 import { Runtime } from '../src/runtime.js';
-import { buildJarvisApi, originAllowed } from '../src/jarvis.js';
+import { buildJarvisApi, originAllowed, split } from '../src/jarvis.js';
+import { DATA_NOTE } from '../src/tools.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'jarvis-test-'));
 const root = join(tmp, 'root');
@@ -78,6 +79,7 @@ describe('Jarvis mode', () => {
     const r = await json(await fetch(`${base}/tools/list_agents`, { method: 'POST', headers: auth, body: '{}' }));
     expect(r.isError).toBe(false);
     expect(r.text).toContain('sharedFolders');
+    expect((r.data as { sharedFolders: string[] }).sharedFolders).toHaveLength(1);
     expect(rt.audit.tail(5).some((e: { tool: string; clientName?: string }) => e.tool === 'list_agents' && e.clientName === 'Jarvis')).toBe(true);
     const bad = await json(await fetch(`${base}/tools/read_file`, { method: 'POST', headers: auth, body: JSON.stringify({ path: '/etc/passwd' }) }));
     expect(bad.isError).toBe(true); // shared-folder rules still apply
@@ -85,6 +87,13 @@ describe('Jarvis mode', () => {
     const id = rt.jarvis.list()[0].id;
     expect(rt.jarvis.revoke(id)).toBe(true);
     expect((await fetch(`${base}/tools`, { headers: auth })).status).toBe(401);
+  });
+
+  it('splits tool output into a note and parsed data', () => {
+    expect(split(`Still running. Call get_job with jobId j1.\n${DATA_NOTE}\n{"jobId":"j1","status":"running"}`)).toEqual({ note: 'Still running. Call get_job with jobId j1.', data: { jobId: 'j1', status: 'running' } });
+    expect(split(`Delivered live. It has finished.\n${DATA_NOTE}\nAll done.`)).toEqual({ note: 'Delivered live. It has finished.', data: 'All done.' });
+    expect(split('[{"a":1}]')).toEqual({ note: '', data: [{ a: 1 }] });
+    expect(split('No jobs yet.')).toEqual({ note: 'No jobs yet.' });
   });
 
   it('denied requests give no token', async () => {

@@ -407,7 +407,7 @@ Endpoints, all with the token except the first:
 | --- | --- | --- |
 | GET | `/health` | `{ok, version, paired}` |
 | GET | `/tools` | The DeskBridge tools Jarvis can call, with their input schemas |
-| POST | `/tools/{name}` | Call a tool with JSON arguments, for example `list_sessions`, `search_sessions`, `get_session_context`, `send_to_session`, `get_job`, `run_agent`, `get_run`, `answer_approval`, `cancel_run`. Returns `{text, isError}` |
+| POST | `/tools/{name}` | Call a tool with JSON arguments, for example `list_sessions`, `search_sessions`, `get_session_context`, `send_to_session`, `get_job`, `run_agent`, `get_run`, `answer_approval`, `cancel_run`. Returns `{text, isError, note, data}`: `note` is the plain-text part, `data` the payload parsed as JSON when it is JSON (a job, a session list), otherwise its text |
 | GET | `/runs/{runId}/stream?after=N` | Live events of a run, as server-sent events (read with `fetch`, so the header can be sent) |
 
 Tool calls go through the same shared-folder rules and audit log as any connected app, with Jarvis as the app name.

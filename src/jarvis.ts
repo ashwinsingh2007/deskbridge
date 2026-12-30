@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { registerTools, type ToolDeps } from './tools.js';
+import { registerTools, DATA_NOTE, type ToolDeps } from './tools.js';
 import { VERSION } from './version.js';
 
 /**
@@ -138,6 +138,28 @@ export function originAllowed(origin: string | undefined, extra: string[] = []):
 
 type Deps = () => ToolDeps;
 
+/**
+ * Tool output is a short note for the model, a data marker, then the payload (usually JSON).
+ * Give Jarvis both parts: `note` (plain text) and `data` (parsed JSON, or the raw payload text).
+ */
+export function split(text: string): { note: string; data?: unknown } {
+  const i = text.indexOf(DATA_NOTE);
+  if (i < 0) {
+    try {
+      return { note: '', data: JSON.parse(text) };
+    } catch {
+      return { note: text };
+    }
+  }
+  const note = text.slice(0, i).trim();
+  const payload = text.slice(i + DATA_NOTE.length).trim();
+  try {
+    return { note, data: JSON.parse(payload) };
+  } catch {
+    return { note, data: payload };
+  }
+}
+
 /** Call one DeskBridge tool in-process, as the app "Jarvis", with the same checks and audit log as MCP. */
 async function callTool(getDeps: Deps, name: string, args: Record<string, unknown>) {
   const deps: ToolDeps = { ...getDeps(), clientName: () => 'Jarvis', clientAllowed: () => true };
@@ -149,7 +171,8 @@ async function callTool(getDeps: Deps, name: string, args: Record<string, unknow
   try {
     if (name === '__list') return (await client.listTools()).tools.map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema }));
     const r = (await client.callTool({ name, arguments: args })) as { content?: { type: string; text?: string }[]; isError?: boolean };
-    return { text: (r.content ?? []).map((c) => c.text ?? '').join('\n'), isError: !!r.isError };
+    const text = (r.content ?? []).map((c) => c.text ?? '').join('\n');
+    return { text, isError: !!r.isError, ...split(text) };
   } finally {
     await client.close();
     await server.close();
