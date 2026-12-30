@@ -6,6 +6,7 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Added
 
+- WhatsApp channel, optional and unofficial: `deskbridge whatsapp setup` warns that WhatsApp can ban the number and asks you to type "I understand", installs Baileys on demand, and links DeskBridge as a device with a pairing code. It reads only your own chat and allowed numbers, ignores everyone else silently, skips groups and never messages first. Same chat features as Telegram, with numbered choices for buttons. Step 7 of #13.
 - Dashboard Channels tab: incoming messages and where each went, Telegram allowed users, the router's AI, and webhooks (remove). Step 6 of #13.
 - Webhook signatures: `deskbridge hook add ... --verify github|stripe|sentry` asks for the provider's signing secret and rejects events whose signature doesn't match (Stripe also within five minutes). Step 5 of #13.
 - Telegram: questions and permission prompts from live sessions you messaged come back to the chat with buttons, and a tap answers them in that terminal. Messages for one session queue up and run one after another (after a background job ends, or once a waiting question is answered); the bot says when a message is queued. Step 4 of #13.

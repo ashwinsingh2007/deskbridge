@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -14,9 +14,10 @@ import { buildDashboard } from './dashboard.js';
 import { buildJarvisApi, callTool } from './jarvis.js';
 import { buildHooks, HookStore, HOOK_NAME } from './channels.js';
 import { sessionLabel } from './router.js';
-import { TelegramChannel, botApi, chatText, telegramStateFile } from './telegram.js';
+import { TelegramChannel, botApi, chatText, telegramStateFile, type TelegramDeps, type TgApi } from './telegram.js';
+import { whatsappAdapter, connectWhatsApp, loadBaileys, waLibDir, waAuthDir, RISK_NOTE, BAILEYS, BAILEYS_VERSION, type WaSocket } from './whatsapp.js';
 import { split as splitToolText } from './jarvis.js';
-import { readFileSync as readFileSyncFs, writeFileSync as writeFileSyncFs, existsSync as existsSyncFs } from 'node:fs';
+import { readFileSync as readFileSyncFs, writeFileSync as writeFileSyncFs, existsSync as existsSyncFs, mkdirSync as mkdirSyncFs } from 'node:fs';
 import { join as joinPath } from 'node:path';
 import { homedir as homeDir } from 'node:os';
 import { buildExpose, EXPOSE_NAME } from './expose.js';
@@ -43,6 +44,8 @@ Usage: deskbridge [command]
                    when a message names none. router test "<message>" shows its choice
   telegram setup | allow <user id> | remove <user id> | off | status
                    Talk to your sessions from a Telegram bot (no tunnel needed)
+  whatsapp setup | allow <number> | remove <number> | off | status
+                   Optional and unofficial (linked device): WhatsApp can ban the number
   autostart on|off|status  Start DeskBridge when you log in (on after the first start;
                    add --open to also open the dashboard). Off stops it at the next login
   install          Start DeskBridge in the background now and at every login
@@ -129,6 +132,61 @@ async function telegramCommand(args: string[]) {
     return console.log('Telegram is off after the next restart of DeskBridge. The token stays in ~/.deskbridge/.env until you delete it.');
   }
   throw new Error('Usage: deskbridge telegram setup | allow <id> | remove <id> | off | status');
+}
+
+async function askLine(question: string): Promise<string> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await new Promise<string>((res) => rl.question(question, res));
+  rl.close();
+  return answer.trim();
+}
+
+async function whatsappCommand(args: string[]) {
+  const cfg = loadConfig();
+  const w = cfg.channels.whatsapp;
+  const sub = args[0] ?? 'status';
+  if (sub === 'status') {
+    const lib = existsSyncFs(joinPath(waLibDir(cfg.dataDir), 'node_modules', ...BAILEYS.split('/')));
+    const linked = existsSyncFs(joinPath(waAuthDir(cfg.dataDir), 'creds.json'));
+    console.log(`WhatsApp: ${w.enabled && w.acceptedRisk ? 'on' : 'off'}${lib ? '' : ', library not installed'}${linked ? ', device linked' : ', not linked'}. Reads your own "Message yourself" chat${w.allowedNumbers.length ? ` and ${w.allowedNumbers.join(', ')}` : ''}.`);
+    return;
+  }
+  if (sub === 'allow' || sub === 'remove') {
+    const n = (args[1] ?? '').replace(/\D/g, '');
+    if (!/^\d{6,15}$/.test(n)) throw new Error(`Usage: deskbridge whatsapp ${sub} <number with country code, e.g. 919800000000>`);
+    const list = w.allowedNumbers.filter((x) => x !== n);
+    patchConfigFile({ channels: { whatsapp: { allowedNumbers: sub === 'allow' ? [...list, n] : list } } });
+    return console.log(sub === 'allow' ? `Allowed ${n}. Messages from that number now reach your sessions.` : `Removed ${n}.`);
+  }
+  if (sub === 'off') {
+    patchConfigFile({ channels: { whatsapp: { enabled: false } } });
+    return console.log('WhatsApp is off after the next restart. To unlink fully, remove DeskBridge under Linked devices in WhatsApp, and delete ~/.deskbridge/whatsapp-auth.');
+  }
+  if (sub !== 'setup') throw new Error('Usage: deskbridge whatsapp setup | allow <number> | remove <number> | off | status');
+
+  console.log(RISK_NOTE + '\n');
+  if ((await askLine('Type "I understand" to go on: ')).toLowerCase() !== 'i understand') return console.log('Stopped. Nothing changed.');
+  if (!(await loadBaileys(cfg.dataDir))) {
+    const dir = waLibDir(cfg.dataDir);
+    console.log(`Installing the open-source WhatsApp library (${BAILEYS}@${BAILEYS_VERSION}) into ${dir} ...`);
+    mkdirSyncFs(dir, { recursive: true });
+    if (!existsSyncFs(joinPath(dir, 'package.json'))) writeFileSyncFs(joinPath(dir, 'package.json'), '{"name":"deskbridge-whatsapp-lib","private":true}\n');
+    const r = spawnSync('npm', ['install', '--prefix', dir, '--no-audit', '--no-fund', `${BAILEYS}@${BAILEYS_VERSION}`], { stdio: 'inherit' });
+    if (r.status !== 0) throw new Error('npm install failed. Try again, or check your connection.');
+  }
+  const phone = (await askLine('Your WhatsApp number with country code (digits only, e.g. 919800000000): ')).replace(/\D/g, '');
+  if (!/^\d{6,15}$/.test(phone)) throw new Error('That does not look like a phone number with country code.');
+  console.log('Connecting ... (stop DeskBridge first if it is running with WhatsApp on)');
+  const h = await connectWhatsApp({
+    dataDir: cfg.dataDir,
+    phone,
+    onCode: (code) => console.log(`\nOn your phone: WhatsApp > Settings > Linked devices > Link a device > Link with phone number instead, and enter:\n\n    ${code}\n`),
+    onMessage: () => undefined,
+  });
+  h.stop();
+  patchConfigFile({ channels: { whatsapp: { enabled: true, acceptedRisk: true } } });
+  console.log('Linked. Restart DeskBridge (deskbridge install) and write in your "Message yourself" chat, e.g. "@careertap run the tests".');
+  process.exit(0);
 }
 
 async function routerCommand(args: string[]) {
@@ -311,38 +369,27 @@ async function start(open: boolean) {
   rt.tunnel.on('url', (url: string) => console.log(`  Tunnel up:     ${url}/mcp`));
   const tgToken = process.env.DESKBRIDGE_TELEGRAM_TOKEN;
   if (rt.cfg.channels.telegram.enabled && tgToken) {
-    const tool = (name: string, args: Record<string, unknown>) => callTool(() => rt.deps, name, args, 'Telegram') as Promise<{ text: string; isError: boolean }>;
-    const tg = new TelegramChannel({
-      api: botApi(tgToken),
-      allowed: () => (rt.reloadIfChanged(), rt.cfg.channels.telegram.allowedUserIds),
-      sessions: () => rt.deps.sessions.list({ limit: 500 }),
-      route: (text) => rt.routeMessage(text),
-      deliver: async (s, text) => {
-        const r = await tool('send_to_session', { sessionId: s.sessionId, agent: s.agent, message: `(via Telegram) ${text}`, waitSeconds: 25 });
-        const { note, data } = splitToolText(r.text);
-        return { ok: !r.isError, ...chatText(note, data) };
-      },
-      waitJob: async (jobId) => {
-        for (let i = 0; i < 40; i++) {
-          const r = await tool('get_job', { jobId, waitSeconds: 45 });
-          const job = splitToolText(r.text).data as { status?: string; result?: string; error?: string } | undefined;
-          if (job?.status && job.status !== 'running') return chatText('', job).text;
-        }
-        return 'Still running after 30 minutes. Check it on the dashboard.';
-      },
-      prompts: async () => {
-        const data = splitToolText((await tool('list_pending', {})).text).data as { sessions?: { sessionId: string; question: string; options: { n: number; label: string }[] }[] } | undefined;
-        return (data?.sessions ?? []).map((p) => ({ sessionId: p.sessionId, question: p.question, options: p.options }));
-      },
-      answer: async (sessionId, option) => {
-        const r = await tool('answer_question', { sessionId, option });
-        return r.isError ? r.text : r.text.split('\n')[0];
-      },
-      inbox: rt.inbox,
-      stateFile: telegramStateFile(rt.cfg.dataDir),
-    });
-    void tg.run();
+    void new TelegramChannel(chatDeps(rt, 'Telegram', botApi(tgToken), () => rt.cfg.channels.telegram.allowedUserIds, telegramStateFile(rt.cfg.dataDir))).run();
     console.log('  Telegram:      on');
+  }
+  const wa = rt.cfg.channels.whatsapp;
+  if (wa.enabled && wa.acceptedRisk) {
+    // The adapter talks to whichever socket is current, so a reconnect needs no rewiring.
+    let current: WaSocket | undefined;
+    const sockView: WaSocket = {
+      get user() {
+        return current?.user;
+      },
+      sendMessage: (jid, content) => (current ? current.sendMessage(jid, content) : Promise.reject(new Error('WhatsApp is not connected'))),
+      sendPresenceUpdate: (type, jid) => current?.sendPresenceUpdate?.(type, jid) ?? Promise.resolve(),
+    };
+    const adapter = whatsappAdapter(sockView, () => (rt.reloadIfChanged(), rt.cfg.channels.whatsapp.allowedNumbers));
+    connectWhatsApp({ dataDir: rt.cfg.dataDir, onMessage: adapter.push, onSocket: (sk) => (current = sk), log: (l) => console.log(`  ${l}`) })
+      .then(() => {
+        void new TelegramChannel({ ...chatDeps(rt, 'WhatsApp', adapter.api, () => 'all', joinPath(rt.cfg.dataDir, 'whatsapp.json')), channel: 'whatsapp' }).run();
+        console.log('  WhatsApp:      on (linked device; only your own chat and allowed numbers)');
+      })
+      .catch((err: unknown) => console.log(`  WhatsApp:      off. ${err instanceof Error ? err.message : String(err)}`));
   }
   rt.startBackground();
   const quit = () => {
@@ -351,6 +398,40 @@ async function start(open: boolean) {
   };
   process.on('SIGINT', quit);
   process.on('SIGTERM', quit);
+}
+
+/** What a chat channel needs from DeskBridge: sessions, the router, and the session tools, called as the app. */
+function chatDeps(rt: Runtime, app: string, api: TgApi, allowed: TelegramDeps['allowed'], stateFile: string): TelegramDeps {
+  const tool = (name: string, args: Record<string, unknown>) => callTool(() => rt.deps, name, args, app) as Promise<{ text: string; isError: boolean }>;
+  return {
+    api,
+    allowed: () => (rt.reloadIfChanged(), allowed()),
+    sessions: () => rt.deps.sessions.list({ limit: 500 }),
+    route: (text) => rt.routeMessage(text),
+    deliver: async (s, text) => {
+      const r = await tool('send_to_session', { sessionId: s.sessionId, agent: s.agent, message: `(via ${app}) ${text}`, waitSeconds: 25 });
+      const { note, data } = splitToolText(r.text);
+      return { ok: !r.isError, ...chatText(note, data) };
+    },
+    waitJob: async (jobId) => {
+      for (let i = 0; i < 40; i++) {
+        const r = await tool('get_job', { jobId, waitSeconds: 45 });
+        const job = splitToolText(r.text).data as { status?: string; result?: string; error?: string } | undefined;
+        if (job?.status && job.status !== 'running') return chatText('', job).text;
+      }
+      return 'Still running after 30 minutes. Check it on the dashboard.';
+    },
+    prompts: async () => {
+      const data = splitToolText((await tool('list_pending', {})).text).data as { sessions?: { sessionId: string; question: string; options: { n: number; label: string }[] }[] } | undefined;
+      return (data?.sessions ?? []).map((p) => ({ sessionId: p.sessionId, question: p.question, options: p.options }));
+    },
+    answer: async (sessionId, option) => {
+      const r = await tool('answer_question', { sessionId, option });
+      return r.isError ? r.text : r.text.split('\n')[0];
+    },
+    inbox: rt.inbox,
+    stateFile,
+  };
 }
 
 async function tunnel(arg?: string) {
@@ -480,6 +561,8 @@ async function main() {
       return routerCommand(rest);
     case 'telegram':
       return telegramCommand(rest);
+    case 'whatsapp':
+      return whatsappCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':

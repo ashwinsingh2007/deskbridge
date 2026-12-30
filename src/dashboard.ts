@@ -102,7 +102,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       runningJobs: rt.jobs.running(),
       signedInApps: rt.provider.listClients().filter((c) => c.signedIn).map((c) => c.name),
       allowAllApps: c.allowAllApps,
-      channels: { telegram: { ...c.channels.telegram, tokenSet: !!process.env.DESKBRIDGE_TELEGRAM_TOKEN }, router: c.router, hooks: rt.hooks.list() },
+      channels: { telegram: { ...c.channels.telegram, tokenSet: !!process.env.DESKBRIDGE_TELEGRAM_TOKEN }, router: c.router, hooks: rt.hooks.list(), whatsapp: c.channels.whatsapp },
       devices: { pending: rt.devices.pending().map((r) => ({ id: r.id, code: r.code, name: r.name })), paired: rt.devices.list(), exposed: c.expose },
       jarvis: { enabled: c.jarvis.enabled, port: c.jarvis.port, pending: rt.jarvis.pending().map((r) => ({ id: r.id, code: r.code, name: r.name, origin: r.origin })), paired: rt.jarvis.list() },
       memory: { enabled: c.memory.enabled, notes: rt.memory.list({ limit: 200 }).length },

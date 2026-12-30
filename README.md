@@ -432,6 +432,19 @@ Only the Telegram user ids you allow get through. Anyone else is told their id o
 
 The dashboard's Channels tab shows every message from Telegram and webhooks with the session it went to (or why it didn't), lets you allow or remove Telegram users, choose the router's AI, and remove webhooks.
 
+## WhatsApp (optional, unofficial)
+
+WhatsApp has no official API for personal numbers, so DeskBridge can link itself as a device of your account, like WhatsApp Web, using the open-source Baileys library. This is against WhatsApp's terms, and WhatsApp can ban the number without warning. Use a spare number if you can; Telegram is the safer choice.
+
+```sh
+deskbridge whatsapp setup     # explains the risk, asks you to type "I understand", installs the library,
+                              # then shows a code to enter in WhatsApp > Linked devices > Link with phone number
+deskbridge whatsapp allow 919800000000   # optional: another number that may message your sessions
+deskbridge whatsapp status    # also: whatsapp remove <number>, whatsapp off
+```
+
+To keep the risk low, DeskBridge reads only your own "Message yourself" chat and numbers you allow. It ignores everyone else without replying, skips groups, and never starts a conversation. The chat works as on Telegram: `@name` picks a session, other messages go through the router, and its questions come as numbered choices you answer with a number. The library is installed only when you run setup, into `~/.deskbridge/whatsapp-lib`, and the link is kept in `~/.deskbridge/whatsapp-auth`.
+
 ## The router: finding the session for a message
 
 When a message names no session, for example a plain Telegram message, DeskBridge asks your own AI which session it belongs to. DeskBridge has no AI of its own: it uses your Claude Code (default, with the cheap `haiku` model), Gemini CLI, Codex CLI or an Anthropic API key.

@@ -91,8 +91,13 @@ const ConfigSchema = z.object({
   expose: z.array(z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/), port: z.number().int().min(1).max(65535) })).default([]),
   /** Incoming channels. The Telegram bot token lives in DESKBRIDGE_TELEGRAM_TOKEN (~/.deskbridge/.env), never here. */
   channels: z
-    .object({ telegram: z.object({ enabled: z.boolean().default(false), allowedUserIds: z.array(z.number().int()).default([]) }).default({ enabled: false, allowedUserIds: [] }) })
-    .default({ telegram: { enabled: false, allowedUserIds: [] } }),
+    .object({ telegram: z.object({ enabled: z.boolean().default(false), allowedUserIds: z.array(z.number().int()).default([]) }).default({ enabled: false, allowedUserIds: [] }),
+      /** Opt-in, unofficial (linked device). acceptedRisk records that the ban-risk warning was accepted. */
+      whatsapp: z
+        .object({ enabled: z.boolean().default(false), acceptedRisk: z.boolean().default(false), allowedNumbers: z.array(z.string().regex(/^\d{6,15}$/)).default([]) })
+        .default({ enabled: false, acceptedRisk: false, allowedNumbers: [] }),
+    })
+    .default({ telegram: { enabled: false, allowedUserIds: [] }, whatsapp: { enabled: false, acceptedRisk: false, allowedNumbers: [] } }),
   /** The AI that picks a session when a message names none (your own CLI or API key; DeskBridge has none). */
   router: z
     .object({ provider: z.enum(['claude-code', 'gemini', 'codex', 'anthropic', 'off']).default('claude-code'), model: z.string().optional() })

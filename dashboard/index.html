@@ -202,6 +202,7 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
         <h2>Telegram</h2>
         <p class="lead" id="tgStatus"></p>
         <div id="tgAllowed"></div>
+        <p class="small muted" id="waStatus" style="margin-top:10px"></p>
         <div class="row" style="margin-top:8px"><input type="text" id="tgIdIn" placeholder="Allow a Telegram user id, e.g. 123456789"><button class="btn" id="tgIdAdd">Allow</button></div>
       </div>
       <div class="card">
@@ -659,6 +660,8 @@ async function loadChannels() {
   const t = c.telegram;
   $('#tgStatus').innerHTML = !t.tokenSet ? 'Not set up. In a terminal: <code>deskbridge telegram setup</code>, then restart DeskBridge.' : t.enabled ? 'On. Only the Telegram users below can reach your sessions.' : 'Off. Turn it on with <code>deskbridge telegram setup</code>.';
   $('#tgAllowed').innerHTML = t.allowedUserIds.map((id) => `<span class="chip">${esc(id)} <span class="x" data-tgrm="${esc(id)}" title="Remove">×</span></span>`).join(' ') || '<span class="muted small">No one allowed yet. Message your bot: it replies with your id.</span>';
+  const w = c.whatsapp;
+  $('#waStatus').innerHTML = w.enabled && w.acceptedRisk ? `WhatsApp (unofficial, linked device): on. Reads your own chat${w.allowedNumbers.length ? ' and ' + w.allowedNumbers.map(esc).join(', ') : ''}.` : 'WhatsApp: off. It is optional and unofficial, and WhatsApp can ban the number: <code>deskbridge whatsapp setup</code> explains the risk first.';
   $('#routerAI').value = c.router.provider; $('#routerModel').value = c.router.model || '';
   $('#hookList').innerHTML = c.hooks.length ? c.hooks.map((h) => `<div class="item"><span class="tag">hook</span><div class="main"><b>${esc(h.name)}</b><div class="meta">→ ${esc(h.target)}${h.verifies ? ' · checks ' + esc(h.verifies) + ' signatures' : ''} · added ${esc(ago(h.createdAt))}</div></div><button class="btn sm danger" data-hookrm="${esc(h.name)}">Remove</button></div>`).join('') : '<div class="empty"><b>No webhooks</b>Add one with deskbridge hook add.</div>';
 }

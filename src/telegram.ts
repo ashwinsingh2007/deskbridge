@@ -37,7 +37,8 @@ export interface Delivery {
 
 export interface TelegramDeps {
   api: TgApi;
-  allowed: () => number[];
+  /** Sender ids let through, or 'all' when the transport has already filtered senders (WhatsApp). */
+  allowed: () => number[] | 'all';
   sessions: () => SessionSummary[];
   route: (text: string) => Promise<RouteResult>;
   deliver: (s: SessionSummary, text: string) => Promise<Delivery>;
@@ -45,6 +46,8 @@ export interface TelegramDeps {
   waitJob: (jobId: string) => Promise<string>;
   inbox: Inbox;
   stateFile: string;
+  /** The name in the inbox; default telegram. */
+  channel?: string;
   /** Questions and permission prompts open in live sessions (list_pending). */
   prompts?: () => Promise<OpenPrompt[]>;
   /** Answer one, as if typed at that terminal (answer_question). */
@@ -153,7 +156,8 @@ export class TelegramChannel {
     const from = u.message?.from?.id ?? u.callback_query?.from?.id;
     const chatId: number | undefined = u.message?.chat?.id ?? u.callback_query?.message?.chat?.id;
     if (!from || !chatId) return;
-    if (!this.d.allowed().includes(from)) {
+    const allowed = this.d.allowed();
+    if (allowed !== 'all' && !allowed.includes(from)) {
       if (!this.told.has(from)) {
         this.told.add(from);
         await this.send(chatId, `This DeskBridge doesn't know you yet. If it's yours, run on that computer:\ndeskbridge telegram allow ${from}`);
@@ -182,7 +186,7 @@ export class TelegramChannel {
     if (!r) return;
     if (r.kind === 'session') return this.deliver(chatId, r.session, text, `router round ${r.round}`);
     if (r.kind === 'none') {
-      this.d.inbox.add({ channel: 'telegram', source: String(from), status: 'unrouted', detail: 'No session fits', preview: text.slice(0, 200) });
+      this.d.inbox.add({ channel: this.d.channel ?? 'telegram', source: String(from), status: 'unrouted', detail: 'No session fits', preview: text.slice(0, 200) });
       return void (await this.send(chatId, 'No session seems to fit. Start with @name to choose one.'));
     }
     const key = Math.random().toString(36).slice(2, 10);
@@ -235,7 +239,7 @@ export class TelegramChannel {
         await this.checkPrompts();
         await new Promise((res) => setTimeout(res, retry.everyMs));
       }
-      this.d.inbox.add({ channel: 'telegram', source: String(chatId), target: how, sessionId: s.sessionId, agent: s.agent, status: r.ok ? 'delivered' : 'failed', detail: r.text.slice(0, 300), preview: text.slice(0, 200) });
+      this.d.inbox.add({ channel: this.d.channel ?? 'telegram', source: String(chatId), target: how, sessionId: s.sessionId, agent: s.agent, status: r.ok ? 'delivered' : 'failed', detail: r.text.slice(0, 300), preview: text.slice(0, 200) });
       await this.send(chatId, `→ ${sessionLabel(s)}\n\n${r.text}`);
       // The queue moves on when a background job is over, so the next message doesn't race it.
       if (r.ok && r.jobId) {
