@@ -1,6 +1,6 @@
 {
   "name": "deskbridge-cli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Control Claude Code from your phone: approve permission prompts and message your Claude Code, Codex and Gemini CLI sessions remotely, from Claude, ChatGPT or Cursor. A self-hosted MCP server over your own Cloudflare Tunnel.",
   "keywords": [
     "mcp",
