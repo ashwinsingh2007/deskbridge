@@ -102,6 +102,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       runningJobs: rt.jobs.running(),
       signedInApps: rt.provider.listClients().filter((c) => c.signedIn).map((c) => c.name),
       allowAllApps: c.allowAllApps,
+      channels: { telegram: { ...c.channels.telegram, tokenSet: !!process.env.DESKBRIDGE_TELEGRAM_TOKEN }, router: c.router, hooks: rt.hooks.list() },
       devices: { pending: rt.devices.pending().map((r) => ({ id: r.id, code: r.code, name: r.name })), paired: rt.devices.list(), exposed: c.expose },
       jarvis: { enabled: c.jarvis.enabled, port: c.jarvis.port, pending: rt.jarvis.pending().map((r) => ({ id: r.id, code: r.code, name: r.name, origin: r.origin })), paired: rt.jarvis.list() },
       memory: { enabled: c.memory.enabled, notes: rt.memory.list({ limit: 200 }).length },
@@ -173,6 +174,23 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
   api.post('/jarvis/requests/:id', wrap((req) => (rt.jarvis.decide(String(req.params.id), req.body?.allow === true), state())));
   api.post('/jarvis/paired/:id/revoke', wrap((req) => ({ ok: rt.jarvis.revoke(String(req.params.id)) })));
   api.get('/inbox', wrap(() => rt.inbox.list(50)));
+  // Channels: the router's AI, Telegram's allowed users, removing a webhook.
+  api.post(
+    '/channels',
+    wrap((req) => {
+      const b = req.body ?? {};
+      const patch: Record<string, unknown> = {};
+      if (b.router && ['claude-code', 'gemini', 'codex', 'anthropic', 'off'].includes(b.router.provider)) patch.router = { provider: b.router.provider, model: String(b.router.model ?? '') };
+      if (Array.isArray(b.telegramAllowed)) {
+        const ids = b.telegramAllowed.map(Number);
+        if (ids.some((n: number) => !Number.isInteger(n) || n <= 0)) throw new Error('Telegram user ids are whole numbers, like 123456789.');
+        patch.channels = { telegram: { allowedUserIds: [...new Set(ids)] } };
+      }
+      rt.apply(patch);
+      return state();
+    }),
+  );
+  api.post('/hooks/:name/remove', wrap((req) => ({ ok: rt.hooks.remove(String(req.params.name)) })));
   api.get('/activity', wrap((req) => rt.audit.tail(Math.min(Number(req.query.n) || 100, 500))));
   api.get('/jobs', wrap(() => rt.jobs.list(50)));
   api.post('/jobs/:id/cancel', wrap((req) => ({ ok: rt.jobs.cancel(String(req.params.id)) })));

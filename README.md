@@ -430,6 +430,8 @@ In the chat:
 
 Only the Telegram user ids you allow get through. Anyone else is told their id once and ignored.
 
+The dashboard's Channels tab shows every message from Telegram and webhooks with the session it went to (or why it didn't), lets you allow or remove Telegram users, choose the router's AI, and remove webhooks.
+
 ## The router: finding the session for a message
 
 When a message names no session, for example a plain Telegram message, DeskBridge asks your own AI which session it belongs to. DeskBridge has no AI of its own: it uses your Claude Code (default, with the cheap `haiku` model), Gemini CLI, Codex CLI or an Anthropic API key.

@@ -167,6 +167,7 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
       <button data-tab="activity" class="on">Activity</button>
       <button data-tab="sessions">Sessions</button>
       <button data-tab="jobs">Tasks</button>
+      <button data-tab="channels">Channels</button>
       <button data-tab="memory">Memory</button>
       <button data-tab="apps">Connected apps</button>
       <button data-tab="settings">Settings</button>
@@ -189,6 +190,30 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
       <h2>Tasks</h2>
       <p class="lead">Work that AI apps sent to your local sessions, with the replies.</p>
       <div class="list" id="jobs"></div>
+    </div>
+
+    <div data-panel="channels" class="hidden">
+      <div class="card">
+        <h2>Messages from outside</h2>
+        <p class="lead">Telegram messages and webhooks, and the session each one went to. Newest first.</p>
+        <div class="list" id="inboxList"></div>
+      </div>
+      <div class="card">
+        <h2>Telegram</h2>
+        <p class="lead" id="tgStatus"></p>
+        <div id="tgAllowed"></div>
+        <div class="row" style="margin-top:8px"><input type="text" id="tgIdIn" placeholder="Allow a Telegram user id, e.g. 123456789"><button class="btn" id="tgIdAdd">Allow</button></div>
+      </div>
+      <div class="card">
+        <h2>Router</h2>
+        <p class="lead">When a message names no session, your own AI picks one. DeskBridge has no AI of its own.</p>
+        <div class="row"><select id="routerAI" style="width:auto"><option value="claude-code">Claude Code</option><option value="gemini">Gemini CLI</option><option value="codex">Codex CLI</option><option value="anthropic">Anthropic API key</option><option value="off">Off</option></select><input type="text" id="routerModel" placeholder="Model (optional, e.g. haiku)" style="max-width:240px"><button class="btn" id="routerSave">Save</button></div>
+      </div>
+      <div class="card">
+        <h2>Webhooks</h2>
+        <p class="lead">Each address delivers straight to one session. Add one in a terminal: <code>deskbridge hook add &lt;session&gt; --name &lt;name&gt; [--verify github]</code>. The address is shown only then.</p>
+        <div class="list" id="hookList"></div>
+      </div>
     </div>
 
     <div data-panel="memory" class="card hidden">
@@ -313,7 +338,7 @@ function render() {
   statusPill();
   if (!view) view = allDone() || localStorage.getItem('db_dash') === '1' ? 'dash' : 'wizard';
   if (location.hash.startsWith('#setup')) view = 'wizard';
-  else if (/^#(activity|sessions|jobs|memory|apps|settings)$/.test(location.hash)) view = 'dash';
+  else if (/^#(activity|sessions|jobs|channels|memory|apps|settings)$/.test(location.hash)) view = 'dash';
   $('#wizard').classList.toggle('hidden', view !== 'wizard');
   $('#dash').classList.toggle('hidden', view !== 'dash');
   $('#toSetup').classList.toggle('hidden', view !== 'dash');
@@ -626,6 +651,17 @@ async function loadAccess() {
   }).join('') : '<div class="empty"><b>No apps yet</b>When an app tries to sign in, it shows up here.</div>';
 }
 async function setAccess(body, msg) { await api('/access', body); await refresh(); if (!$('[data-panel=apps]').classList.contains('hidden')) await loadAccess(); toast(msg); }
+async function loadChannels() {
+  const c = S.channels;
+  const inbox = await api('/inbox');
+  const ST = { delivered: ['Delivered', 'ok'], failed: ['Failed', 'bad'], unrouted: ['No session', 'warn'] };
+  $('#inboxList').innerHTML = inbox.length ? inbox.map((m) => `<div class="item"><span class="tag">${esc(m.channel)}</span><div class="main"><b>${esc(m.preview || '(empty)')}</b><div class="meta">${esc(m.source)}${m.sessionId ? ' → ' + esc(m.sessionId.slice(0, 8)) : ''}${m.target ? ' · ' + esc(m.target) : ''}${m.detail ? ' · ' + esc(m.detail.slice(0, 120)) : ''}</div></div><span class="pill ${ST[m.status][1]}">${ST[m.status][0]}</span><span class="when">${esc(ago(m.receivedAt))}</span></div>`).join('') : '<div class="empty"><b>Nothing yet</b>Messages from Telegram and webhooks show up here.</div>';
+  const t = c.telegram;
+  $('#tgStatus').innerHTML = !t.tokenSet ? 'Not set up. In a terminal: <code>deskbridge telegram setup</code>, then restart DeskBridge.' : t.enabled ? 'On. Only the Telegram users below can reach your sessions.' : 'Off. Turn it on with <code>deskbridge telegram setup</code>.';
+  $('#tgAllowed').innerHTML = t.allowedUserIds.map((id) => `<span class="chip">${esc(id)} <span class="x" data-tgrm="${esc(id)}" title="Remove">×</span></span>`).join(' ') || '<span class="muted small">No one allowed yet. Message your bot: it replies with your id.</span>';
+  $('#routerAI').value = c.router.provider; $('#routerModel').value = c.router.model || '';
+  $('#hookList').innerHTML = c.hooks.length ? c.hooks.map((h) => `<div class="item"><span class="tag">hook</span><div class="main"><b>${esc(h.name)}</b><div class="meta">→ ${esc(h.target)}${h.verifies ? ' · checks ' + esc(h.verifies) + ' signatures' : ''} · added ${esc(ago(h.createdAt))}</div></div><button class="btn sm danger" data-hookrm="${esc(h.name)}">Remove</button></div>`).join('') : '<div class="empty"><b>No webhooks</b>Add one with deskbridge hook add.</div>';
+}
 let memOpen = null;
 async function loadMemory(q = $('#memQ')?.value || '') {
   const m = await api('/memory?q=' + encodeURIComponent(q));
@@ -646,6 +682,7 @@ function showTab(tab) {
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
   if (tab === 'apps') Promise.all([loadClients(), loadAccess()]).catch((e) => toast(e.message));
   if (tab === 'sessions' && !$('#sessions').children.length) loadSessions().catch((e) => toast(e.message));
+  if (tab === 'channels') loadChannels().catch((e) => toast(e.message));
   if (tab === 'memory') loadMemory().catch((e) => toast(e.message));
   if (tab === 'jobs') api('/jobs').then(renderJobs).catch((e) => toast(e.message));
 }
@@ -655,7 +692,7 @@ async function addFolder(path) { const c = await api('/folders/check', { path })
 
 // ---------- events ----------
 document.addEventListener('click', async (e) => {
-  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],[data-access],[data-mem],[data-jarvis],[data-jrevoke],button');
+  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],[data-access],[data-mem],[data-jarvis],[data-jrevoke],[data-tgrm],[data-hookrm],button');
   if (!el) return;
   const d = el.dataset;
   if (d.step) { e.preventDefault(); return next(+d.step); }
@@ -674,6 +711,8 @@ document.addEventListener('click', async (e) => {
   if (d.mem && !e.target.closest('#memEdit')) { memOpen = memOpen === d.mem ? null : d.mem; return loadMemory().catch((x) => toast(x.message)); }
   if (d.jarvis) return busy(el, async () => { S = await api('/' + (d.kind || 'jarvis') + '/requests/' + d.jarvis, { allow: d.allow === '1' }); render(); toast(d.allow === '1' ? 'Jarvis paired' : 'Pairing denied'); });
   if (d.jrevoke) { if (!confirm('Revoke this Jarvis? It will have to pair again.')) return; return busy(el, async () => { await api('/' + (d.kind || 'jarvis') + '/paired/' + d.jrevoke + '/revoke', {}); await refresh(); toast('Revoked'); }); }
+  if (d.tgrm) return busy(el, async () => { S = await api('/channels', { telegramAllowed: S.channels.telegram.allowedUserIds.filter((x) => String(x) !== d.tgrm) }); await loadChannels(); toast('Removed'); });
+  if (d.hookrm) { if (!confirm('Remove this webhook? Its address stops working.')) return; return busy(el, async () => { await api('/hooks/' + d.hookrm + '/remove', {}); await refresh(); await loadChannels(); toast('Webhook removed'); }); }
   if (d.access) return busy(el, () => setAccess({ action: d.access, host: d.host }, { allow: 'Allowed. Finish the sign-in in the app.', block: 'Blocked', remove: 'Removed' }[d.access]));
   switch (el.id) {
     case 'pwSave': return busy(el, async () => {
@@ -695,6 +734,8 @@ document.addEventListener('click', async (e) => {
     case 'memSearch': memOpen = null; return loadMemory().catch((x) => toast(x.message));
     case 'memSave': return busy(el, async () => { await api('/memory/' + memOpen, { title: $('#memTitle').value, content: $('#memBody').value }); toast('Note saved'); await loadMemory(); });
     case 'memDel': if (!confirm('Delete this note for good?')) return; return busy(el, async () => { await api('/memory/' + memOpen + '/delete', {}); memOpen = null; toast('Note deleted'); await loadMemory(); });
+    case 'tgIdAdd': return busy(el, async () => { S = await api('/channels', { telegramAllowed: [...S.channels.telegram.allowedUserIds, $('#tgIdIn').value.trim()] }); $('#tgIdIn').value = ''; await loadChannels(); toast('Allowed'); });
+    case 'routerSave': return busy(el, async () => { S = await api('/channels', { router: { provider: $('#routerAI').value, model: $('#routerModel').value.trim() } }); toast('Router saved'); });
     case 'hostAdd': return busy(el, async () => { await setAccess({ action: 'allow', host: $('#hostIn').value }, 'Allowed'); $('#hostIn').value = ''; });
     case 'search': return loadSessions($('#q').value).catch((x) => toast(x.message));
     case 'revokeAll': if (!confirm('Sign every connected app out?')) return; return busy(el, async () => { const r = await api('/revoke-all', {}); toast(`${r.revoked} sign-ins removed`); await loadClients(); await refresh(); });
@@ -720,7 +761,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => { if (e.target.id === 'host') hostTyped(e.target.value); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave', hostIn: 'hostAdd', memQ: 'memSearch' };
+  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave', hostIn: 'hostAdd', memQ: 'memSearch', tgIdIn: 'tgIdAdd' };
   const id = map[e.target.id]; if (id) $('#' + id)?.click();
 });
 

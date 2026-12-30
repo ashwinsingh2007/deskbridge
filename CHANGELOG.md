@@ -6,6 +6,7 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Added
 
+- Dashboard Channels tab: incoming messages and where each went, Telegram allowed users, the router's AI, and webhooks (remove). Step 6 of #13.
 - Webhook signatures: `deskbridge hook add ... --verify github|stripe|sentry` asks for the provider's signing secret and rejects events whose signature doesn't match (Stripe also within five minutes). Step 5 of #13.
 - Telegram: questions and permission prompts from live sessions you messaged come back to the chat with buttons, and a tap answers them in that terminal. Messages for one session queue up and run one after another (after a background job ends, or once a waiting question is answered); the bot says when a message is queued. Step 4 of #13.
 - Telegram channel: `deskbridge telegram setup | allow <id> | remove <id> | off | status`. A bot of your own (long polling, no tunnel needed) takes messages from allowed Telegram users only. `@name text` goes straight to that session; other messages go through the router, which asks back with buttons when unsure. Replies come back in the chat, and background work reports when it ends. The bot token stays in `~/.deskbridge/.env`. Step 3 of #13.
