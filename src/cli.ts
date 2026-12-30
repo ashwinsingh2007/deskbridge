@@ -37,7 +37,7 @@ Usage: deskbridge [command]
   dashboard        Open the dashboard of a running DeskBridge
   expose <port> --name <name>  Reach a local port from anywhere at <your address>/x/<name>/,
                    only for devices you pair in the dashboard. expose list | expose remove <name>
-  hook add <session> [--name n]  A webhook address that delivers straight to that session
+  hook add <session> [--name n] [--verify github|stripe|sentry]  A webhook address that delivers straight to that session
                    (its title, folder name or id). hook list | hook remove <name>
   router <claude-code|gemini|codex|anthropic|off> [--model m]  The AI that picks a session
                    when a message names none. router test "<message>" shows its choice
@@ -156,7 +156,7 @@ async function routerCommand(args: string[]) {
   console.log(`Router AI: ${sub}${i >= 0 ? ` (${args[i + 1]})` : ''}.${sub === 'anthropic' ? ' Put DESKBRIDGE_ROUTER_ANTHROPIC_KEY=... in ~/.deskbridge/.env.' : ''}`);
 }
 
-function hookCommand(args: string[]) {
+async function hookCommand(args: string[]) {
   const cfg = loadConfig();
   const base = cfg.tunnel.mode === 'named' && cfg.tunnel.hostname ? `https://${cfg.tunnel.hostname}` : (cfg.publicUrl ?? `http://127.0.0.1:${cfg.port}`);
   const store = new HookStore(cfg.dataDir);
@@ -164,7 +164,7 @@ function hookCommand(args: string[]) {
   if (sub === 'list') {
     const list = store.list();
     if (!list.length) return console.log('No webhooks. Example: deskbridge hook add careertap --name github');
-    for (const h of list) console.log(`  ${h.name}  ->  session "${h.target}"  (address shown once, when it was added)`);
+    for (const h of list) console.log(`  ${h.name}  ->  session "${h.target}"${h.verifies ? `, checks ${h.verifies} signatures` : ''}  (address shown once, when it was added)`);
     return;
   }
   if (sub === 'remove') {
@@ -176,8 +176,17 @@ function hookCommand(args: string[]) {
   const i = args.indexOf('--name');
   const name = (i >= 0 ? args[i + 1] : target.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) ?? '';
   if (!HOOK_NAME.test(name)) throw new Error('Use a short name of letters, digits and dashes, e.g. --name github-ci');
-  const token = store.add(name, target);
-  console.log(`Webhook "${name}" delivers to the session "${target}". Its address (shown only now, keep it secret):`);
+  const v = args.indexOf('--verify');
+  let verify: { provider: 'github' | 'stripe' | 'sentry'; secret: string } | undefined;
+  if (v >= 0) {
+    const provider = args[v + 1];
+    if (provider !== 'github' && provider !== 'stripe' && provider !== 'sentry') throw new Error('--verify takes github, stripe or sentry');
+    const secret = (await askHidden(`${provider} signing secret (as set in ${provider}'s webhook settings): `)).trim();
+    if (secret.length < 8) throw new Error('That secret is too short.');
+    verify = { provider, secret };
+  }
+  const token = store.add(name, target, verify);
+  console.log(`Webhook "${name}" delivers to the session "${target}"${verify ? `, checking ${verify.provider}'s signature` : ''}. Its address (shown only now, keep it secret):`);
   console.log(`  ${base}/x/hook/${name}/${token}`);
   if (cfg.tunnel.mode === 'none') console.log('This computer is not online yet: run deskbridge tunnel <host> first so services can reach it.');
 }

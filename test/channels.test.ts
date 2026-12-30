@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
 import express from 'express';
-import { resolveTarget, HookStore, Inbox, hookMessage, buildHooks } from '../src/channels.js';
+import { resolveTarget, HookStore, Inbox, hookMessage, buildHooks, verifySignature } from '../src/channels.js';
+import { createHmac } from 'node:crypto';
 import type { SessionSummary } from '../src/agents/types.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'channels-test-'));
@@ -97,5 +98,47 @@ describe('per-session webhooks', () => {
     expect((await fetch(`${base}/x/hook/sentry/${t2}`, { method: 'POST', body: '{}' })).status).toBe(202);
     new HookStore(tmp).remove('sentry');
     expect((await fetch(`${base}/x/hook/sentry/${t2}`, { method: 'POST', body: '{}' })).status).toBe(404);
+  });
+});
+
+describe('webhook signatures', () => {
+  const secret = 'whsec_test_' + 'z'.repeat(16); // a made-up test secret
+  const body = Buffer.from('{"action":"opened"}');
+  const mac = (d: Buffer | string) => createHmac('sha256', secret).update(d).digest('hex');
+  const now = Date.parse('2026-12-30T12:00:00Z');
+
+  it('checks GitHub, Stripe and Sentry signatures over the raw body', () => {
+    expect(verifySignature('github', secret, { 'x-hub-signature-256': `sha256=${mac(body)}` }, body)).toBe(true);
+    expect(verifySignature('github', secret, { 'x-hub-signature-256': `sha256=${mac('other')}` }, body)).toBe(false);
+    expect(verifySignature('github', secret, {}, body)).toBe(false);
+    expect(verifySignature('sentry', secret, { 'sentry-hook-signature': mac(body) }, body)).toBe(true);
+    const t = Math.floor(now / 1000);
+    const stripe = `t=${t},v1=${mac(`${t}.${body.toString()}`)}`;
+    expect(verifySignature('stripe', secret, { 'stripe-signature': stripe }, body, now)).toBe(true);
+    expect(verifySignature('stripe', secret, { 'stripe-signature': stripe }, body, now + 10 * 60_000)).toBe(false); // too old
+    expect(verifySignature('stripe', 'wrong-secret-xx', { 'stripe-signature': stripe }, body, now)).toBe(false);
+  });
+
+  it('a hook with --verify refuses a bad signature and accepts a good one', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sig-test-'));
+    const store = new HookStore(dir);
+    const token = store.add('gh', 'careertap', { provider: 'github', secret });
+    expect(store.list()[0]).toMatchObject({ name: 'gh', verifies: 'github' });
+    expect(JSON.stringify(store.list())).not.toContain(secret);
+    const got: string[] = [];
+    const app = express();
+    app.use(buildHooks({ hooks: store, inbox: new Inbox(dir), sessions: () => sessions, deliver: async (id) => (got.push(id), { ok: true, detail: '' }) }));
+    const srv = await new Promise<Server>((r) => {
+      const x = app.listen(0, '127.0.0.1', () => r(x));
+    });
+    const url = `http://127.0.0.1:${(srv.address() as { port: number }).port}/x/hook/gh/${token}`;
+    try {
+      expect((await fetch(url, { method: 'POST', body, headers: { 'x-hub-signature-256': 'sha256=00' } })).status).toBe(401);
+      expect((await fetch(url, { method: 'POST', body, headers: { 'x-hub-signature-256': `sha256=${mac(body)}`, 'x-github-event': 'issues' } })).status).toBe(202);
+      expect(got).toEqual(['aaa-1']);
+    } finally {
+      srv.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

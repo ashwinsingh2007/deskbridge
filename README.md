@@ -401,11 +401,12 @@ Different AIs, same memory. When you ask a connected app (Claude, ChatGPT, Muse,
 
 ```sh
 deskbridge hook add careertap --name github   # prints https://your-tunnel.example.com/x/hook/github/<secret>, once
+deskbridge hook add careertap --name github --verify github   # also checks GitHub's signature (asks for the signing secret)
 deskbridge hook list
 deskbridge hook remove github
 ```
 
-The secret part of the address works like a password, and DeskBridge keeps only its hash. A wrong name or secret gets a 404. The session receives the event body (up to 6,000 characters), marked as data from an external service, along with the event type when the provider sends one, such as GitHub's `X-GitHub-Event`. If the session is open under `deskbridge claude`, the event appears in that terminal; otherwise it runs as a background job in that session. If no session matches, the event is kept in the inbox, not guessed at. This is the first step of incoming channels and routing ([#13](https://github.com/ashwinsingh2007/deskbridge/issues/13)).
+The secret part of the address works like a password, and DeskBridge keeps only its hash. A wrong name or secret gets a 404. With `--verify github`, `stripe` or `sentry`, DeskBridge also checks the provider's signature (GitHub's `X-Hub-Signature-256`, Stripe's `Stripe-Signature` within five minutes, Sentry's `Sentry-Hook-Signature`) and answers 401 when it doesn't match. The signing secret is kept in `~/.deskbridge/hooks.json`, readable only by you. The session receives the event body (up to 6,000 characters), marked as data from an external service, along with the event type when the provider sends one, such as GitHub's `X-GitHub-Event`. If the session is open under `deskbridge claude`, the event appears in that terminal; otherwise it runs as a background job in that session. If no session matches, the event is kept in the inbox, not guessed at. This is the first step of incoming channels and routing ([#13](https://github.com/ashwinsingh2007/deskbridge/issues/13)).
 
 ## Telegram: message your sessions from your phone
 

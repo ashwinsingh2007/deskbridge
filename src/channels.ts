@@ -1,5 +1,5 @@
 import express, { type Request, type Response } from 'express';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, renameSync, statSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import type { SessionSummary } from './agents/types.js';
@@ -104,12 +104,42 @@ export class SessionQueue {
 
 // ---------- per-session webhooks ----------
 
+export type SigningProvider = 'github' | 'stripe' | 'sentry';
+
+/** Same length and same bytes, compared in constant time. */
+const sameHex = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+/**
+ * Check a provider's signature over the raw body:
+ * GitHub X-Hub-Signature-256 (sha256=HMAC), Stripe Stripe-Signature (t=…,v1=HMAC of "t.body",
+ * within 5 minutes), Sentry Sentry-Hook-Signature (HMAC hex).
+ */
+export function verifySignature(provider: SigningProvider, secret: string, headers: Record<string, string | string[] | undefined>, raw: Buffer, now = Date.now()): boolean {
+  const h = (n: string) => String(headers[n] ?? '');
+  const mac = (data: Buffer | string) => createHmac('sha256', secret).update(data).digest('hex');
+  if (provider === 'github') {
+    const sig = h('x-hub-signature-256');
+    return sig.startsWith('sha256=') && sameHex(sig.slice(7), mac(raw));
+  }
+  if (provider === 'sentry') return sameHex(h('sentry-hook-signature'), mac(raw));
+  const parts = Object.fromEntries(h('stripe-signature').split(',').map((kv) => kv.split('=') as [string, string]));
+  const t = Number(parts.t);
+  if (!t || Math.abs(now / 1000 - t) > 300) return false;
+  const expected = mac(`${t}.${raw.toString('utf8')}`);
+  return h('stripe-signature')
+    .split(',')
+    .filter((kv) => kv.startsWith('v1='))
+    .some((kv) => sameHex(kv.slice(3), expected));
+}
+
 export interface Hook {
   name: string;
   /** Session id, title or folder name, resolved when a message arrives. */
   target: string;
   tokenHash: string;
   createdAt: string;
+  /** Also check the provider's signature. The signing secret is kept in this file (mode 600). */
+  verify?: { provider: SigningProvider; secret: string };
 }
 
 /** Webhook addresses, kept in hooks.json and re-read when it changes, so the CLI needs no restart. */
@@ -139,16 +169,16 @@ export class HookStore {
     this.mtime = statSync(this.file).mtimeMs;
   }
 
-  list(): Omit<Hook, 'tokenHash'>[] {
-    return this.load().map(({ tokenHash: _h, ...h }) => h);
+  list(): (Omit<Hook, 'tokenHash' | 'verify'> & { verifies?: SigningProvider })[] {
+    return this.load().map(({ tokenHash: _h, verify, ...h }) => ({ ...h, verifies: verify?.provider }));
   }
 
   /** Create or replace a hook. The token is returned once; only its hash is kept. */
-  add(name: string, target: string): string {
+  add(name: string, target: string, verify?: Hook['verify']): string {
     if (!HOOK_NAME.test(name)) throw new Error('Use a short name of letters, digits and dashes, e.g. --name github-ci');
     if (!target.trim()) throw new Error('Name the session: its id, title or folder name');
     const token = 'dbh_' + randomBytes(24).toString('base64url');
-    this.save([...this.load().filter((h) => h.name !== name), { name, target: target.trim(), tokenHash: sha256(token), createdAt: new Date().toISOString() }]);
+    this.save([...this.load().filter((h) => h.name !== name), { name, target: target.trim(), tokenHash: sha256(token), createdAt: new Date().toISOString(), ...(verify ? { verify } : {}) }]);
     return token;
   }
 
@@ -192,13 +222,17 @@ export type Deliver = (sessionId: string, agent: string, message: string, channe
 
 export function buildHooks(opts: { hooks: HookStore; inbox: Inbox; sessions: () => SessionSummary[]; deliver: Deliver }) {
   const router = express.Router();
-  router.post('/x/hook/:name/:token', express.text({ type: () => true, limit: '256kb' }), async (req: Request, res: Response) => {
+  router.post('/x/hook/:name/:token', express.raw({ type: () => true, limit: '256kb' }), async (req: Request, res: Response) => {
     const name = String(req.params.name);
     const hook = opts.hooks.verify(name, String(req.params.token));
     if (!hook) return void res.status(404).json({ error: 'Not found' }); // same answer for a wrong name or token
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (hook.verify && !verifySignature(hook.verify.provider, hook.verify.secret, req.headers, raw)) {
+      return void res.status(401).json({ error: 'Bad signature' });
+    }
     const header = EVENT_HEADERS.find((h) => req.headers[h]);
     const event = header === 'stripe-signature' ? 'stripe' : header ? String(req.headers[header]) : undefined;
-    const body = typeof req.body === 'string' ? req.body : '';
+    const body = raw.toString('utf8');
     const preview = body.slice(0, 200);
     const session = resolveTarget(opts.sessions(), hook.target);
     if (!session) {
