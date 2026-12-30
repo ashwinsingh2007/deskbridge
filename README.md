@@ -407,6 +407,26 @@ deskbridge hook remove github
 
 The secret part of the address works like a password, and DeskBridge keeps only its hash. A wrong name or secret gets a 404. The session receives the event body (up to 6,000 characters), marked as data from an external service, along with the event type when the provider sends one, such as GitHub's `X-GitHub-Event`. If the session is open under `deskbridge claude`, the event appears in that terminal; otherwise it runs as a background job in that session. If no session matches, the event is kept in the inbox, not guessed at. This is the first step of incoming channels and routing ([#13](https://github.com/ashwinsingh2007/deskbridge/issues/13)).
 
+## Telegram: message your sessions from your phone
+
+A Telegram bot of your own reaches your sessions. It uses Telegram's official Bot API with long polling, so it works without a tunnel, and Telegram keeps messages for about a day while the computer sleeps.
+
+```sh
+deskbridge telegram setup          # paste the token from @BotFather (hidden; saved in ~/.deskbridge/.env)
+# send your bot any message: it replies with your Telegram user id
+deskbridge telegram allow 123456789
+# restart DeskBridge so it starts listening (deskbridge install)
+deskbridge telegram status         # also: telegram remove <id>, telegram off
+```
+
+In the chat:
+
+- `@careertap fix the signup test` (or `/to careertap ...`) goes straight to the session with that title or folder name.
+- A plain message goes through the router (below). When it isn't sure, the bot asks which session with buttons.
+- The reply comes back in the chat. Longer work runs in the background, and the bot sends the answer when it's done.
+
+Only the Telegram user ids you allow get through. Anyone else is told their id once and ignored.
+
 ## The router: finding the session for a message
 
 When a message names no session, for example a plain Telegram message, DeskBridge asks your own AI which session it belongs to. DeskBridge has no AI of its own: it uses your Claude Code (default, with the cheap `haiku` model), Gemini CLI, Codex CLI or an Anthropic API key.

@@ -14,6 +14,11 @@ import { buildDashboard } from './dashboard.js';
 import { buildJarvisApi, callTool } from './jarvis.js';
 import { buildHooks, HookStore, HOOK_NAME } from './channels.js';
 import { sessionLabel } from './router.js';
+import { TelegramChannel, botApi, chatText, telegramStateFile } from './telegram.js';
+import { split as splitToolText } from './jarvis.js';
+import { readFileSync as readFileSyncFs, writeFileSync as writeFileSyncFs, existsSync as existsSyncFs } from 'node:fs';
+import { join as joinPath } from 'node:path';
+import { homedir as homeDir } from 'node:os';
 import { buildExpose, EXPOSE_NAME } from './expose.js';
 import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
 import { install, uninstall, autostartStatus, setAutostart } from './service.js';
@@ -36,6 +41,8 @@ Usage: deskbridge [command]
                    (its title, folder name or id). hook list | hook remove <name>
   router <claude-code|gemini|codex|anthropic|off> [--model m]  The AI that picks a session
                    when a message names none. router test "<message>" shows its choice
+  telegram setup | allow <user id> | remove <user id> | off | status
+                   Talk to your sessions from a Telegram bot (no tunnel needed)
   autostart on|off|status  Start DeskBridge when you log in (on after the first start;
                    add --open to also open the dashboard). Off stops it at the next login
   install          Start DeskBridge in the background now and at every login
@@ -82,6 +89,46 @@ async function askHidden(question: string): Promise<string> {
   rl.close();
   process.stdout.write('\n');
   return answer;
+}
+
+/** Set or replace one line of ~/.deskbridge/.env (mode 600). */
+function setEnvLine(key: string, value: string): void {
+  const file = joinPath(homeDir(), '.deskbridge', '.env');
+  const lines = (existsSyncFs(file) ? readFileSyncFs(file, 'utf8') : '').split('\n').filter((l) => l.trim() && !l.startsWith(`${key}=`));
+  writeFileSyncFs(file, [...lines, `${key}=${value}`].join('\n') + '\n', { mode: 0o600 });
+}
+
+async function telegramCommand(args: string[]) {
+  const cfg = loadConfig();
+  const t = cfg.channels.telegram;
+  const sub = args[0] ?? 'status';
+  if (sub === 'status') {
+    console.log(`Telegram: ${t.enabled ? 'on' : 'off'}${process.env.DESKBRIDGE_TELEGRAM_TOKEN ? ', bot token set' : ', no bot token'}. Allowed user ids: ${t.allowedUserIds.join(', ') || 'none'}`);
+    return;
+  }
+  if (sub === 'setup') {
+    console.log('Create a bot with @BotFather in Telegram (/newbot) and paste its token here. It is saved in ~/.deskbridge/.env, never shown again.');
+    const token = (await askHidden('Bot token: ')).trim();
+    if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) throw new Error("That doesn't look like a bot token (it looks like 123456:ABC...).");
+    const me = (await botApi(token)('getMe', {})) as { username?: string };
+    setEnvLine('DESKBRIDGE_TELEGRAM_TOKEN', token);
+    patchConfigFile({ channels: { telegram: { enabled: true } } });
+    console.log(`Bot @${me.username ?? '?'} is set. Send it a message from Telegram: it replies with your user id, then run deskbridge telegram allow <id>.`);
+    console.log('Restart DeskBridge so it starts listening (deskbridge install, or stop and run deskbridge start).');
+    return;
+  }
+  if (sub === 'allow' || sub === 'remove') {
+    const id = Number(args[1]);
+    if (!Number.isInteger(id) || id <= 0) throw new Error(`Usage: deskbridge telegram ${sub} <numeric Telegram user id>`);
+    const ids = t.allowedUserIds.filter((x) => x !== id);
+    patchConfigFile({ channels: { telegram: { allowedUserIds: sub === 'allow' ? [...ids, id] : ids } } });
+    return console.log(sub === 'allow' ? `Allowed ${id}. Messages from that Telegram account now reach your sessions.` : `Removed ${id}.`);
+  }
+  if (sub === 'off') {
+    patchConfigFile({ channels: { telegram: { enabled: false } } });
+    return console.log('Telegram is off after the next restart of DeskBridge. The token stays in ~/.deskbridge/.env until you delete it.');
+  }
+  throw new Error('Usage: deskbridge telegram setup | allow <id> | remove <id> | off | status');
 }
 
 async function routerCommand(args: string[]) {
@@ -253,6 +300,33 @@ async function start(open: boolean) {
     if (open) openBrowser(link);
   });
   rt.tunnel.on('url', (url: string) => console.log(`  Tunnel up:     ${url}/mcp`));
+  const tgToken = process.env.DESKBRIDGE_TELEGRAM_TOKEN;
+  if (rt.cfg.channels.telegram.enabled && tgToken) {
+    const tool = (name: string, args: Record<string, unknown>) => callTool(() => rt.deps, name, args, 'Telegram') as Promise<{ text: string; isError: boolean }>;
+    const tg = new TelegramChannel({
+      api: botApi(tgToken),
+      allowed: () => (rt.reloadIfChanged(), rt.cfg.channels.telegram.allowedUserIds),
+      sessions: () => rt.deps.sessions.list({ limit: 500 }),
+      route: (text) => rt.routeMessage(text),
+      deliver: async (s, text) => {
+        const r = await tool('send_to_session', { sessionId: s.sessionId, agent: s.agent, message: `(via Telegram) ${text}`, waitSeconds: 25 });
+        const { note, data } = splitToolText(r.text);
+        return { ok: !r.isError, ...chatText(note, data) };
+      },
+      waitJob: async (jobId) => {
+        for (let i = 0; i < 40; i++) {
+          const r = await tool('get_job', { jobId, waitSeconds: 45 });
+          const job = splitToolText(r.text).data as { status?: string; result?: string; error?: string } | undefined;
+          if (job?.status && job.status !== 'running') return chatText('', job).text;
+        }
+        return 'Still running after 30 minutes. Check it on the dashboard.';
+      },
+      inbox: rt.inbox,
+      stateFile: telegramStateFile(rt.cfg.dataDir),
+    });
+    void tg.run();
+    console.log('  Telegram:      on');
+  }
   rt.startBackground();
   const quit = () => {
     rt.stop();
@@ -387,6 +461,8 @@ async function main() {
       return hookCommand(rest);
     case 'router':
       return routerCommand(rest);
+    case 'telegram':
+      return telegramCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':
