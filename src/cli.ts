@@ -11,7 +11,8 @@ import { loadConfig, patchConfigFile, loadDotEnv } from './config.js';
 import { AuthStore, hashPassword } from './auth.js';
 import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
-import { buildJarvisApi } from './jarvis.js';
+import { buildJarvisApi, callTool } from './jarvis.js';
+import { buildHooks, HookStore, HOOK_NAME } from './channels.js';
 import { buildExpose, EXPOSE_NAME } from './expose.js';
 import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
 import { install, uninstall, autostartStatus, setAutostart } from './service.js';
@@ -30,6 +31,8 @@ Usage: deskbridge [command]
   dashboard        Open the dashboard of a running DeskBridge
   expose <port> --name <name>  Reach a local port from anywhere at <your address>/x/<name>/,
                    only for devices you pair in the dashboard. expose list | expose remove <name>
+  hook add <session> [--name n]  A webhook address that delivers straight to that session
+                   (its title, folder name or id). hook list | hook remove <name>
   autostart on|off|status  Start DeskBridge when you log in (on after the first start;
                    add --open to also open the dashboard). Off stops it at the next login
   install          Start DeskBridge in the background now and at every login
@@ -76,6 +79,32 @@ async function askHidden(question: string): Promise<string> {
   rl.close();
   process.stdout.write('\n');
   return answer;
+}
+
+function hookCommand(args: string[]) {
+  const cfg = loadConfig();
+  const base = cfg.tunnel.mode === 'named' && cfg.tunnel.hostname ? `https://${cfg.tunnel.hostname}` : (cfg.publicUrl ?? `http://127.0.0.1:${cfg.port}`);
+  const store = new HookStore(cfg.dataDir);
+  const sub = args[0] ?? 'list';
+  if (sub === 'list') {
+    const list = store.list();
+    if (!list.length) return console.log('No webhooks. Example: deskbridge hook add careertap --name github');
+    for (const h of list) console.log(`  ${h.name}  ->  session "${h.target}"  (address shown once, when it was added)`);
+    return;
+  }
+  if (sub === 'remove') {
+    if (!store.remove(args[1] ?? '')) throw new Error(`No webhook named "${args[1] ?? ''}"`);
+    return console.log(`Removed ${args[1]}. Its address no longer works.`);
+  }
+  if (sub !== 'add' || !args[1]) throw new Error('Usage: deskbridge hook add <session title, folder or id> [--name n]  |  hook list  |  hook remove <name>');
+  const target = args[1];
+  const i = args.indexOf('--name');
+  const name = (i >= 0 ? args[i + 1] : target.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) ?? '';
+  if (!HOOK_NAME.test(name)) throw new Error('Use a short name of letters, digits and dashes, e.g. --name github-ci');
+  const token = store.add(name, target);
+  console.log(`Webhook "${name}" delivers to the session "${target}". Its address (shown only now, keep it secret):`);
+  console.log(`  ${base}/x/hook/${name}/${token}`);
+  if (cfg.tunnel.mode === 'none') console.log('This computer is not online yet: run deskbridge tunnel <host> first so services can reach it.');
 }
 
 function exposeCommand(args: string[]) {
@@ -162,6 +191,18 @@ async function start(open: boolean) {
   const mcp = express();
   // Exposed ports (/x/...) first: they need the raw request body, which the MCP app would parse.
   const expose = buildExpose({ devices: rt.devices, exposures: () => rt.exposures() });
+  // Per-session webhooks: POST /x/hook/<name>/<token> goes straight to the named session.
+  mcp.use(
+    buildHooks({
+      hooks: rt.hooks,
+      inbox: rt.inbox,
+      sessions: () => rt.deps.sessions.list({ limit: 500 }),
+      deliver: async (sessionId, agent, message, channel) => {
+        const r = (await callTool(() => rt.deps, 'send_to_session', { sessionId, agent, message, waitSeconds: 0 }, channel)) as { text: string; isError: boolean };
+        return { ok: !r.isError, detail: r.text };
+      },
+    }),
+  );
   mcp.use(expose.router);
   mcp.use(rt.handler);
   const mcpServer = mcp.listen(cfg.port, '127.0.0.1');
@@ -314,6 +355,8 @@ async function main() {
       return autostartCommand(rest);
     case 'expose':
       return exposeCommand(rest);
+    case 'hook':
+      return hookCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':

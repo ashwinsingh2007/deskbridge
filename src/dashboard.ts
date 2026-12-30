@@ -172,6 +172,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
   api.post('/devices/paired/:id/revoke', wrap((req) => ({ ok: rt.devices.revoke(String(req.params.id)) })));
   api.post('/jarvis/requests/:id', wrap((req) => (rt.jarvis.decide(String(req.params.id), req.body?.allow === true), state())));
   api.post('/jarvis/paired/:id/revoke', wrap((req) => ({ ok: rt.jarvis.revoke(String(req.params.id)) })));
+  api.get('/inbox', wrap(() => rt.inbox.list(50)));
   api.get('/activity', wrap((req) => rt.audit.tail(Math.min(Number(req.query.n) || 100, 500))));
   api.get('/jobs', wrap(() => rt.jobs.list(50)));
   api.post('/jobs/:id/cancel', wrap((req) => ({ ok: rt.jobs.cancel(String(req.params.id)) })));

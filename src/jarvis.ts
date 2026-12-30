@@ -164,9 +164,9 @@ export function split(text: string): { note: string; data?: unknown } {
   }
 }
 
-/** Call one DeskBridge tool in-process, as the app "Jarvis", with the same checks and audit log as MCP. */
-async function callTool(getDeps: Deps, name: string, args: Record<string, unknown>) {
-  const deps: ToolDeps = { ...getDeps(), clientName: () => 'Jarvis', clientAllowed: () => true };
+/** Call one DeskBridge tool in-process, as the named app, with the same checks and audit log as MCP. */
+export async function callTool(getDeps: Deps, name: string, args: Record<string, unknown>, app = 'Jarvis') {
+  const deps: ToolDeps = { ...getDeps(), clientName: () => app, clientAllowed: () => true };
   const server = new McpServer({ name: 'deskbridge-jarvis', version: VERSION });
   registerTools(server, deps);
   const [a, b] = InMemoryTransport.createLinkedPair();

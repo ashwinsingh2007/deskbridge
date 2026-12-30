@@ -4,6 +4,7 @@ import { MemoryStore } from './memory.js';
 import { statSync } from 'node:fs';
 import type { Exposure } from './expose.js';
 import { JarvisPairing } from './jarvis.js';
+import { Inbox, HookStore } from './channels.js';
 import { PathPolicy } from './paths.js';
 import { SessionStore } from './sessions.js';
 import { SearchIndex } from './search.js';
@@ -41,6 +42,8 @@ export class Runtime {
   readonly jarvis: JarvisPairing;
   /** Phones and other apps paired for exposed ports (deskbridge expose). */
   readonly devices: JarvisPairing;
+  readonly inbox: Inbox;
+  readonly hooks: HookStore;
   private cfgMtime = 0;
   private cfgChecked = 0;
   readonly tunnel: TunnelManager;
@@ -61,6 +64,8 @@ export class Runtime {
     this.memory = new MemoryStore(this.cfg.dataDir);
     this.jarvis = new JarvisPairing(this.cfg.dataDir);
     this.devices = new JarvisPairing(this.cfg.dataDir, { file: 'devices.json', prefix: 'dbd_', defaultName: 'Phone' });
+    this.inbox = new Inbox(this.cfg.dataDir);
+    this.hooks = new HookStore(this.cfg.dataDir);
     this.cfgMtime = this.mtime();
     this.tunnel = new TunnelManager(this.cfg.dataDir, this.cfg.port);
     this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;

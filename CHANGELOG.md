@@ -6,6 +6,7 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Added
 
+- `deskbridge hook add <session> --name <name>`: a secret webhook address (`/x/hook/<name>/<secret>`) that delivers events from GitHub, Sentry, Stripe and others straight into one session, with no AI involved. Events are marked as outside data; unmatched ones are kept in an inbox (dashboard API `/api/inbox`). First step of #13.
 - `deskbridge expose <port> --name <name>`: reach a local app from anywhere at `<your address>/x/<name>/` through the existing tunnel, HTTP and WebSockets. Only devices paired with a 6-digit code you allow in the dashboard get through; their tokens can be revoked there. `expose list` and `expose remove <name>`; changes apply to a running DeskBridge without a restart.
 
 ## 0.5.1 - 2026-12-30

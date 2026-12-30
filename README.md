@@ -395,6 +395,18 @@ Different AIs, same memory. When you ask a connected app (Claude, ChatGPT, Muse,
 - Only apps on your allowed list can use memory. An app you remove loses access at once.
 - Browse, search, edit and delete notes on the dashboard's Memory tab (http://127.0.0.1:8788), where you can also turn the feature off. Config key: `memory.enabled`.
 
+## Webhooks straight to a session
+
+`deskbridge hook add <session> --name <name>` gives a service such as GitHub, Sentry or Stripe an address that delivers its events straight into one session, named by its title, folder or id. No AI picks the target; DeskBridge finds the session itself.
+
+```sh
+deskbridge hook add careertap --name github   # prints https://your-tunnel.example.com/x/hook/github/<secret>, once
+deskbridge hook list
+deskbridge hook remove github
+```
+
+The secret part of the address works like a password, and DeskBridge keeps only its hash. A wrong name or secret gets a 404. The session receives the event body (up to 6,000 characters), marked as data from an external service, along with the event type when the provider sends one, such as GitHub's `X-GitHub-Event`. If the session is open under `deskbridge claude`, the event appears in that terminal; otherwise it runs as a background job in that session. If no session matches, the event is kept in the inbox, not guessed at. This is the first step of incoming channels and routing ([#13](https://github.com/ashwinsingh2007/deskbridge/issues/13)).
+
 ## Expose a local app to your phone
 
 `deskbridge expose <port> --name <name>` makes a local app (say a server on port 3000) reachable from anywhere at `https://<your address>/x/<name>/`, through the tunnel DeskBridge already runs. Only devices you pair can use it.

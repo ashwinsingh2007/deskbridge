@@ -39,7 +39,7 @@ function forwardHeaders(req: IncomingMessage, port: number, prefix: string, keep
 /** /x/<name>/rest?query -> { name, path: /rest?query } */
 function parse(url: string): { name: string; path: string } | undefined {
   const m = /^\/x\/([^/?#]+)(\/[^?#]*)?(\?[^#]*)?/.exec(url);
-  if (!m || m[1] === 'pair') return undefined;
+  if (!m || m[1] === 'pair' || m[1] === 'hook') return undefined;
   return { name: decodeURIComponent(m[1]), path: (m[2] || '/') + (m[3] ?? '') };
 }
 
