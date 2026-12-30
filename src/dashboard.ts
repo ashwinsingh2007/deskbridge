@@ -99,6 +99,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       runningJobs: rt.jobs.running(),
       signedInApps: rt.provider.listClients().filter((c) => c.signedIn).map((c) => c.name),
       allowAllApps: c.allowAllApps,
+      jarvis: { enabled: c.jarvis.enabled, port: c.jarvis.port, pending: rt.jarvis.pending().map((r) => ({ id: r.id, code: r.code, name: r.name, origin: r.origin })), paired: rt.jarvis.list() },
       memory: { enabled: c.memory.enabled, notes: rt.memory.list({ limit: 200 }).length },
       pendingSignIns: access().rows.filter((r) => r.status === 'pending').map((r) => ({ host: r.host, name: r.name, lastAt: r.lastAt })),
       indexedSessions: rt.deps.search.size,
@@ -162,6 +163,9 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     }),
   );
   api.post('/memory/:id/delete', wrap((req) => (rt.memory.delete(String(req.params.id)), { ok: true })));
+  // Jarvis mode: allow or deny a pairing request, sign a paired Jarvis out.
+  api.post('/jarvis/requests/:id', wrap((req) => (rt.jarvis.decide(String(req.params.id), req.body?.allow === true), state())));
+  api.post('/jarvis/paired/:id/revoke', wrap((req) => ({ ok: rt.jarvis.revoke(String(req.params.id)) })));
   api.get('/activity', wrap((req) => rt.audit.tail(Math.min(Number(req.query.n) || 100, 500))));
   api.get('/jobs', wrap(() => rt.jobs.list(50)));
   api.post('/jobs/:id/cancel', wrap((req) => ({ ok: rt.jobs.cancel(String(req.params.id)) })));
@@ -234,6 +238,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       if (b.agents && typeof b.agents === 'object') patch.agents = b.agents;
       if (b.send && typeof b.send === 'object') patch.send = b.send;
       if (b.memory && typeof b.memory.enabled === 'boolean') patch.memory = { enabled: b.memory.enabled };
+      if (b.jarvis && typeof b.jarvis.enabled === 'boolean') patch.jarvis = { enabled: b.jarvis.enabled };
       rt.apply(patch);
       return state();
     }),
@@ -274,6 +279,8 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     const onJob = send('job');
     const onTunnel = send('tunnel');
     const onSignIn = send('signin');
+    const onJarvis = () => res.write('event: jarvis\ndata: {}\n\n');
+    rt.jarvis.events.on('change', onJarvis);
     rt.provider.events.on('signin', onSignIn);
     rt.audit.on('entry', onEntry);
     rt.jobs.on('job', onJob);
@@ -287,6 +294,7 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
       rt.jobs.off('job', onJob);
       rt.tunnel.off('state', onTunnel);
       rt.provider.events.off('signin', onSignIn);
+      rt.jarvis.events.off('change', onJarvis);
       rt.acp.off('event', onRunEvent);
     });
   });

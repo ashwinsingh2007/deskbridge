@@ -52,6 +52,10 @@ const ConfigSchema = z.object({
   port: z.number().int().positive().default(8787),
   /** Port for the local dashboard (127.0.0.1 only; never tunnelled). */
   dashboardPort: z.number().int().positive().default(8788),
+  /** Jarvis mode: a local-only API for the Jarvis app, on its own port (127.0.0.1, never tunnelled). */
+  jarvis: z
+    .object({ enabled: z.boolean().default(true), port: z.number().int().positive().default(8789), origins: z.array(z.string()).default([]) })
+    .default({ enabled: true, port: 8789, origins: [] }),
   /** Public base URL AI apps use. Set by the tunnel in quick and named mode. */
   publicUrl: z.string().url().optional(),
   /** Folders the tools may touch. Nothing outside these is reachable. */

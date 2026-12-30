@@ -390,6 +390,28 @@ Different AIs, same memory. When you ask a connected app (Claude, ChatGPT, Muse,
 - Only apps on your allowed list can use memory. An app you remove loses access at once.
 - Browse, search, edit and delete notes on the dashboard's Memory tab (http://127.0.0.1:8788), where you can also turn the feature off. Config key: `memory.enabled`.
 
+## Jarvis mode (local API)
+
+A local-only API for the Jarvis app, at `http://127.0.0.1:8789/jarvis/v1`. It listens on this computer only and is never sent through the tunnel. Browser pages are accepted only from `localhost` or `127.0.0.1` origins (add others with `jarvis.origins`). Turn it off on the dashboard (Connected apps, Jarvis) or with `jarvis.enabled: false`.
+
+Pairing:
+
+1. `POST /pair` with `{"name": "Jarvis"}` returns `{requestId, code, expiresInSeconds}`. Jarvis shows the 6-digit code.
+2. The dashboard shows the same code with Allow and Deny.
+3. Jarvis polls `GET /pair/{requestId}` until `status` is `approved` (the response carries the token, only once), `denied` or `expired`.
+4. Every other call sends `Authorization: Bearer <token>`. Revoke a paired Jarvis from the dashboard at any time.
+
+Endpoints, all with the token except the first:
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/health` | `{ok, version, paired}` |
+| GET | `/tools` | The DeskBridge tools Jarvis can call, with their input schemas |
+| POST | `/tools/{name}` | Call a tool with JSON arguments, for example `list_sessions`, `search_sessions`, `get_session_context`, `send_to_session`, `get_job`, `run_agent`, `get_run`, `answer_approval`, `cancel_run`. Returns `{text, isError}` |
+| GET | `/runs/{runId}/stream?after=N` | Live events of a run, as server-sent events (read with `fetch`, so the header can be sent) |
+
+Tool calls go through the same shared-folder rules and audit log as any connected app, with Jarvis as the app name.
+
 ## Shared folders
 
 Everything DeskBridge exposes is limited to the folders you share. Paths are resolved to their real location, so a symlink can't point outside. Sessions whose folder is outside are hidden. Files such as `.env`, `*.pem`, `*.key`, `id_rsa*`, `.ssh`, `.aws` and `credentials*` are never listed or read, and binary files are refused.

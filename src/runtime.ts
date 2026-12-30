@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { configPath, loadConfig, patchConfigFile, type Config } from './config.js';
 import { MemoryStore } from './memory.js';
+import { JarvisPairing } from './jarvis.js';
 import { PathPolicy } from './paths.js';
 import { SessionStore } from './sessions.js';
 import { SearchIndex } from './search.js';
@@ -35,6 +36,7 @@ export class Runtime {
   readonly acp: AcpManager;
   readonly provider: BridgeAuthProvider;
   readonly memory: MemoryStore;
+  readonly jarvis: JarvisPairing;
   readonly tunnel: TunnelManager;
   deps!: ToolDeps;
   private search?: SearchIndex;
@@ -51,6 +53,7 @@ export class Runtime {
     this.acp = new AcpManager(this.cfg.dataDir, [], { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent });
     this.provider = new BridgeAuthProvider(() => this.cfg, new AuthStore(this.cfg.dataDir));
     this.memory = new MemoryStore(this.cfg.dataDir);
+    this.jarvis = new JarvisPairing(this.cfg.dataDir);
     this.tunnel = new TunnelManager(this.cfg.dataDir, this.cfg.port);
     this.publicUrl = this.cfg.tunnel.mode === 'named' && this.cfg.tunnel.hostname ? `https://${this.cfg.tunnel.hostname}` : this.cfg.publicUrl;
     this.tunnel.on('url', (url: string) => this.setPublicUrl(url));

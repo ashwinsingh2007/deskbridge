@@ -167,6 +167,7 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
       <button data-tab="activity" class="on">Activity</button>
       <button data-tab="sessions">Sessions</button>
       <button data-tab="jobs">Tasks</button>
+      <button data-tab="memory">Memory</button>
       <button data-tab="apps">Connected apps</button>
       <button data-tab="settings">Settings</button>
     </nav>
@@ -190,7 +191,21 @@ nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
       <div class="list" id="jobs"></div>
     </div>
 
+    <div data-panel="memory" class="card hidden">
+      <h2>Shared memory</h2>
+      <p class="lead">Notes that connected AI apps saved when you asked them to, so another AI can pick them up later. Stored only on this computer, in <code>~/.deskbridge/memory</code>. Things that look like keys or passwords are redacted.</p>
+      <div class="setting"><div><b>Let AI apps use shared memory</b><div class="meta">Only apps on your allowed list can save or read notes.</div></div><label class="switch"><input type="checkbox" id="memOn"><span></span></label></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="memQ" placeholder="Search notes, e.g. pricing"><button class="btn primary" id="memSearch">Search</button></div>
+      <div class="list" id="memList" style="margin-top:8px"></div>
+    </div>
+
     <div data-panel="apps" class="hidden">
+      <div class="card">
+        <h2>Jarvis on this computer</h2>
+        <p class="lead">The Jarvis app talks to DeskBridge on this computer only (port <span id="jPort"></span>). When it asks to pair, check that the code matches the one Jarvis shows, then allow it.</p>
+        <div class="setting"><div><b>Jarvis mode</b><div class="meta">Lets a paired Jarvis list sessions, send tasks and run local AI tools in your shared folders.</div></div><label class="switch"><input type="checkbox" id="jarvisOn"><span></span></label></div>
+        <div class="list" id="jarvisList" style="margin-top:8px"></div>
+      </div>
       <div class="card">
         <h2>Allowed AI apps</h2>
         <p class="lead">Apps that may ask to sign in, by the address their sign-in returns to. An app that tries before you allow it shows up here to approve. Every app still needs your password.</p>
@@ -292,7 +307,7 @@ function render() {
   statusPill();
   if (!view) view = allDone() || localStorage.getItem('db_dash') === '1' ? 'dash' : 'wizard';
   if (location.hash.startsWith('#setup')) view = 'wizard';
-  else if (/^#(activity|sessions|jobs|apps|settings)$/.test(location.hash)) view = 'dash';
+  else if (/^#(activity|sessions|jobs|memory|apps|settings)$/.test(location.hash)) view = 'dash';
   $('#wizard').classList.toggle('hidden', view !== 'wizard');
   $('#dash').classList.toggle('hidden', view !== 'dash');
   $('#toSetup').classList.toggle('hidden', view !== 'dash');
@@ -504,12 +519,21 @@ function renderDash() {
   renderConnect();
   renderSettings();
   renderPending();
+  renderJarvis();
+}
+function renderJarvis() {
+  const j = S.jarvis; if (!j || !$('#jarvisList')) return;
+  $('#jPort').textContent = j.port; $('#jarvisOn').checked = j.enabled;
+  const rows = j.pending.map((r) => `<div class="item"><div class="avatar">J</div><div class="main"><b>${esc(r.name)} <span class="pill warn">Code ${esc(r.code)}</span></b><div class="meta">Wants to pair${r.origin ? ' from ' + esc(r.origin) : ''}</div></div><button class="btn sm primary" data-jarvis="${esc(r.id)}" data-allow="1">Allow</button><button class="btn sm" data-jarvis="${esc(r.id)}" data-allow="0">Deny</button></div>`)
+    .concat(j.paired.map((p) => `<div class="item"><div class="avatar">J</div><div class="main"><b>${esc(p.name)} <span class="pill ok">Paired</span></b><div class="meta">Since ${esc(ago(p.createdAt))}${p.origin ? ' · ' + esc(p.origin) : ''}</div></div><button class="btn sm danger" data-jrevoke="${esc(p.id)}">Revoke</button></div>`));
+  $('#jarvisList').innerHTML = rows.join('') || '<div class="empty"><b>Not paired</b>Open Jarvis and choose Connect DeskBridge.</div>';
 }
 
 /** Apps that tried to sign in and wait for approval, with one-click Allow. */
 function renderPending() {
   const p = S.pendingSignIns || [];
-  $('#pendingBanner').innerHTML = p.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> (${esc(r.host)}) wants to connect. Allow it, then finish the sign-in in that app.</div><button class="btn sm primary" data-access="allow" data-host="${esc(r.host)}">Allow</button><button class="btn sm" data-access="block" data-host="${esc(r.host)}">Block</button></div>`).join('');
+  const jp = (S.jarvis && S.jarvis.pending) || [];
+  $('#pendingBanner').innerHTML = jp.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> wants to pair with DeskBridge. Code <b>${esc(r.code)}</b>. Allow only if Jarvis shows the same code.</div><button class="btn sm primary" data-jarvis="${esc(r.id)}" data-allow="1">Allow</button><button class="btn sm" data-jarvis="${esc(r.id)}" data-allow="0">Deny</button></div>`).join('') + p.map((r) => `<div class="note" style="display:flex;gap:12px;align-items:center;margin:0 0 12px"><div style="flex:1"><b>${esc(r.name)}</b> (${esc(r.host)}) wants to connect. Allow it, then finish the sign-in in that app.</div><button class="btn sm primary" data-access="allow" data-host="${esc(r.host)}">Allow</button><button class="btn sm" data-access="block" data-host="${esc(r.host)}">Block</button></div>`).join('');
 }
 
 /** Top card: the address when everything works, otherwise what is left to do, with a button for each step. */
@@ -587,6 +611,16 @@ async function loadAccess() {
   }).join('') : '<div class="empty"><b>No apps yet</b>When an app tries to sign in, it shows up here.</div>';
 }
 async function setAccess(body, msg) { await api('/access', body); await refresh(); if (!$('[data-panel=apps]').classList.contains('hidden')) await loadAccess(); toast(msg); }
+let memOpen = null;
+async function loadMemory(q = $('#memQ')?.value || '') {
+  const m = await api('/memory?q=' + encodeURIComponent(q));
+  $('#memOn').checked = m.enabled;
+  $('#memList').innerHTML = m.notes.length ? m.notes.map((n) => `<div class="item" data-mem="${esc(n.id)}" style="cursor:pointer"><span class="tag">${esc(n.source)}</span><div class="main"><b>${esc(n.title)}</b><div class="meta">${n.project ? esc(n.project) + ' · ' : ''}${n.tags.map(esc).join(', ')}${n.snippet ? ' · ' + esc(n.snippet) : ''}</div>${memOpen === n.id ? '<div id="memEdit"></div>' : ''}</div><span class="when">${esc(ago(n.updated))}</span></div>`).join('') : `<div class="empty"><b>${q ? 'No match' : 'No notes yet'}</b>${q ? 'No note mentions that.' : 'Ask Claude, ChatGPT or another connected app to "save this to DeskBridge memory".'}</div>`;
+  if (memOpen && $('#memEdit')) {
+    const n = await api('/memory/' + memOpen);
+    $('#memEdit').innerHTML = `<input type="text" id="memTitle" value="${esc(n.title)}" style="margin-top:8px"><textarea id="memBody" rows="10" style="width:100%;margin-top:8px;font:13px var(--mono)">${esc(n.content)}</textarea><div class="row" style="margin-top:8px"><button class="btn primary sm" id="memSave">Save</button><button class="btn danger sm" id="memDel">Delete</button><span class="muted small">From ${esc(n.source)} · created ${esc(ago(n.created))}</span></div>`;
+  }
+}
 async function loadSessions(q = '') {
   $('#sessions').innerHTML = '<div class="empty">Loading…</div>';
   const list = await api('/sessions?q=' + encodeURIComponent(q));
@@ -597,6 +631,7 @@ function showTab(tab) {
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
   if (tab === 'apps') Promise.all([loadClients(), loadAccess()]).catch((e) => toast(e.message));
   if (tab === 'sessions' && !$('#sessions').children.length) loadSessions().catch((e) => toast(e.message));
+  if (tab === 'memory') loadMemory().catch((e) => toast(e.message));
   if (tab === 'jobs') api('/jobs').then(renderJobs).catch((e) => toast(e.message));
 }
 
@@ -605,7 +640,7 @@ async function addFolder(path) { const c = await api('/folders/check', { path })
 
 // ---------- events ----------
 document.addEventListener('click', async (e) => {
-  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],[data-access],button');
+  const el = e.target.closest('[data-step],[data-next],[data-tab],[data-rm],[data-add],[data-pick],[data-app-tab],[data-copy],[data-revoke],[data-cancel],[data-goto-step],[data-access],[data-mem],[data-jarvis],[data-jrevoke],button');
   if (!el) return;
   const d = el.dataset;
   if (d.step) { e.preventDefault(); return next(+d.step); }
@@ -621,6 +656,9 @@ document.addEventListener('click', async (e) => {
   if (d.copy) return navigator.clipboard.writeText(S.connectorUrl).then(() => toast('Copied. Paste it into Claude.'));
   if (d.revoke) return busy(el, async () => { await api(`/clients/${d.revoke}/revoke`, {}); toast('Signed out'); await loadClients(); await refresh(); });
   if (d.cancel) return busy(el, () => api(`/jobs/${d.cancel}/cancel`, {}));
+  if (d.mem && !e.target.closest('#memEdit')) { memOpen = memOpen === d.mem ? null : d.mem; return loadMemory().catch((x) => toast(x.message)); }
+  if (d.jarvis) return busy(el, async () => { S = await api('/jarvis/requests/' + d.jarvis, { allow: d.allow === '1' }); render(); toast(d.allow === '1' ? 'Jarvis paired' : 'Pairing denied'); });
+  if (d.jrevoke) { if (!confirm('Revoke this Jarvis? It will have to pair again.')) return; return busy(el, async () => { await api('/jarvis/paired/' + d.jrevoke + '/revoke', {}); await refresh(); toast('Revoked'); }); }
   if (d.access) return busy(el, () => setAccess({ action: d.access, host: d.host }, { allow: 'Allowed. Finish the sign-in in the app.', block: 'Blocked', remove: 'Removed' }[d.access]));
   switch (el.id) {
     case 'pwSave': return busy(el, async () => {
@@ -639,6 +677,9 @@ document.addEventListener('click', async (e) => {
     case 'finish': return goDash();
     case 'toSetup': view = 'wizard'; step = done().findIndex((x) => !x) + 1 || 1; return render();
     case 'toDash': return goDash();
+    case 'memSearch': memOpen = null; return loadMemory().catch((x) => toast(x.message));
+    case 'memSave': return busy(el, async () => { await api('/memory/' + memOpen, { title: $('#memTitle').value, content: $('#memBody').value }); toast('Note saved'); await loadMemory(); });
+    case 'memDel': if (!confirm('Delete this note for good?')) return; return busy(el, async () => { await api('/memory/' + memOpen + '/delete', {}); memOpen = null; toast('Note deleted'); await loadMemory(); });
     case 'hostAdd': return busy(el, async () => { await setAccess({ action: 'allow', host: $('#hostIn').value }, 'Allowed'); $('#hostIn').value = ''; });
     case 'search': return loadSessions($('#q').value).catch((x) => toast(x.message));
     case 'revokeAll': if (!confirm('Sign every connected app out?')) return; return busy(el, async () => { const r = await api('/revoke-all', {}); toast(`${r.revoked} sign-ins removed`); await loadClients(); await refresh(); });
@@ -651,6 +692,8 @@ document.addEventListener('change', (e) => {
   const run = (p) => p.catch((x) => { toast(x.message); render(); });
   if (d.app) run(save({ apps: { ...Object.fromEntries(S.apps.map((a) => [a.id, a.enabled])), [d.app]: i.checked } }));
   if (d.agent) run(save({ agents: { [d.agent]: { enabled: i.checked } } }));
+  if (i.id === 'jarvisOn') run(save({ jarvis: { enabled: i.checked } }, i.checked ? 'Jarvis mode is on' : 'Jarvis mode is off'));
+  if (i.id === 'memOn') run(save({ memory: { enabled: i.checked } }, i.checked ? 'Shared memory is on' : 'Shared memory is off'));
   if (i.id === 'allowAll') {
     if (i.checked && !confirm('Allow all apps? Any app can then ask to sign in. Each one still needs your password.')) { i.checked = false; return; }
     run(setAccess({ allowAll: i.checked }, i.checked ? 'Any app may now ask to sign in' : 'Only allowed apps may sign in'));
@@ -662,7 +705,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => { if (e.target.id === 'host') hostTyped(e.target.value); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave', hostIn: 'hostAdd' };
+  const map = { pw2: 'pwSave', pw1: 'pwSave', folderIn: 'folderAdd', setFolderIn: 'setFolderAdd', q: 'search', host: 'cfConnect', setPw: 'setPwSave', hostIn: 'hostAdd', memQ: 'memSearch' };
   const id = map[e.target.id]; if (id) $('#' + id)?.click();
 });
 
@@ -681,6 +724,7 @@ document.addEventListener('keydown', (e) => {
   ev.addEventListener('activity', (m) => { const list = $('#activity'); if (list.querySelector('.empty')) list.innerHTML = ''; list.insertAdjacentHTML('afterbegin', activityItem(JSON.parse(m.data))); });
   ev.addEventListener('job', () => { if (!$('[data-panel=jobs]').classList.contains('hidden')) api('/jobs').then(renderJobs); });
   ev.addEventListener('tunnel', () => refresh().catch(() => {}));
+  ev.addEventListener('jarvis', () => refresh().catch(() => {}));
   ev.addEventListener('signin', () => { refresh().catch(() => {}); if (!$('[data-panel=apps]').classList.contains('hidden')) loadAccess().catch(() => {}); });
 })();
 </script>

@@ -11,6 +11,7 @@ import { loadConfig, patchConfigFile, loadDotEnv } from './config.js';
 import { AuthStore, hashPassword } from './auth.js';
 import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
+import { buildJarvisApi } from './jarvis.js';
 import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
 import { install, uninstall } from './service.js';
 import { VERSION } from './version.js';
@@ -84,6 +85,10 @@ async function start(open: boolean) {
   const mcp = express();
   mcp.use(rt.handler);
   mcp.listen(cfg.port, '127.0.0.1');
+  const jport = cfg.jarvis.port;
+  if (await portFree(jport)) {
+    buildJarvisApi({ port: jport, pairing: rt.jarvis, deps: () => rt.deps, origins: () => rt.cfg.jarvis.origins, enabled: () => rt.cfg.jarvis.enabled }).listen(jport, '127.0.0.1');
+  } else console.log(`  Jarvis API:    port ${jport} is in use, Jarvis mode is off`);
   const { app, key } = buildDashboard(rt);
   const link = `http://127.0.0.1:${cfg.dashboardPort}/?key=${key}`;
   app.listen(cfg.dashboardPort, '127.0.0.1', () => {

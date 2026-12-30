@@ -6,6 +6,8 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Added
 
+- Jarvis mode: a local-only API on `127.0.0.1:8789/jarvis/v1` for the Jarvis app. It pairs with a 6-digit code you allow in the dashboard, then can call any DeskBridge tool (list and search sessions, send to a session, read jobs and session context, run Claude Code, Codex or Gemini CLI) and stream run events. Paired apps can be revoked from the dashboard.
+- The dashboard's Memory tab (browse, search, edit and delete notes), which was missing from the shared memory change.
 - Shared memory: any allowed AI app can save a note (`memory_save`) and any other can find and read it later (`memory_search`, `memory_read`, `memory_list`, `memory_update`, `memory_delete` with a confirm flag). Notes are markdown files in `~/.deskbridge/memory/` with a SQLite full-text index; likely secrets are redacted. A Memory tab on the dashboard browses, searches, edits and deletes notes, and turns the feature on or off.
 - Dashboard, Connected apps: a new "Allowed AI apps" section. It lists every app that tried to sign in, by the host its sign-in returns to, with Allow, Block and Remove buttons, a field to add a host by hand, and an "Allow all apps" switch (each sign-in still needs your password). Changes save to the config and apply at once, with no restart, and signed-in apps stay connected.
 - An app that tries to sign in before you allowed it now gets a DeskBridge page that says to approve it in the dashboard, instead of an "invalid request" error. The page carries on by itself once you press Allow, and the dashboard shows the request at the top with a one-click Allow.
