@@ -58,7 +58,10 @@ export function buildDashboard(rt: Runtime): { app: express.Express; key: string
     if (!same(cookieKey(req))) {
       return void res.status(401).type('html').send(signInPage());
     }
-    res.sendFile(join(PKG_ROOT, 'dashboard', 'index.html'));
+    // Read it ourselves: res.sendFile refuses any path with a dot folder in it, such as a global
+    // install under ~/.nvm, and answered 404 there.
+    res.type('html').setHeader('Cache-Control', 'no-store');
+    res.send(readFileSync(join(PKG_ROOT, 'dashboard', 'index.html'), 'utf8'));
   });
 
   const api = express.Router();

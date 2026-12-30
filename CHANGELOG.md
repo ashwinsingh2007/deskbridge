@@ -2,6 +2,13 @@
 
 Notable changes to DeskBridge are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.5.1 - 2026-12-30
+
+### Fixed
+
+- The dashboard answered "Not Found" when DeskBridge was installed under a folder whose name starts with a dot, such as a global install with nvm (`~/.nvm/...`). Express's `sendFile` refuses such paths, so the dashboard page is now read and sent directly.
+- Tests: the packed npm package must contain the dashboard page and the CLI, and nothing from `src/` or `test/`.
+
 ## 0.5.0 - 2026-12-30
 
 ### Added

@@ -345,6 +345,9 @@ describe('dashboard', () => {
       expect(await wrong.text()).toContain('deskbridge dashboard');
       const login = await fetch(`${base}/?key=${key}`, { redirect: 'manual' });
       const cookie = login.headers.get('set-cookie')!.split(';')[0];
+      const page = await fetch(`${base}/`, { headers: { cookie } });
+      expect(page.status).toBe(200);
+      expect(await page.text()).toContain('<title>DeskBridge');
       const state = await (await fetch(`${base}/api/state`, { headers: { cookie } })).json();
       expect(state.passwordSet).toBe(false);
       expect(state.allowedRoots).toHaveLength(1);
