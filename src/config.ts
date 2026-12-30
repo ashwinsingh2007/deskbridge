@@ -72,6 +72,8 @@ const ConfigSchema = z.object({
   blockedRedirectHosts: z.array(z.string()).default([]),
   /** Let any app over https ask to sign in (each still needs the password). Off by default. */
   allowAllApps: z.boolean().default(false),
+  /** Set once starting at login was turned on at the first start, or changed with `deskbridge autostart`. */
+  autostartSetUp: z.boolean().default(false),
   /** Local AI tools whose sessions DeskBridge reads and sends tasks to. */
   agents: z
     .object({

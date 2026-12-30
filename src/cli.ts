@@ -13,7 +13,7 @@ import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
 import { buildJarvisApi } from './jarvis.js';
 import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
-import { install, uninstall } from './service.js';
+import { install, uninstall, autostartStatus, setAutostart } from './service.js';
 import { VERSION } from './version.js';
 import { runCommand, watchCommand, approvalsCommand } from './watch.js';
 import { LiveRegistry } from './live.js';
@@ -27,8 +27,10 @@ Usage: deskbridge [command]
   start            Start the server and open the dashboard (default)
     --no-open      Do not open the browser
   dashboard        Open the dashboard of a running DeskBridge
-  install          Start DeskBridge at login (macOS, Linux, Windows)
-  uninstall        Stop starting at login
+  autostart on|off|status  Start DeskBridge when you log in (on after the first start;
+                   add --open to also open the dashboard). Off stops it at the next login
+  install          Start DeskBridge in the background now and at every login
+  uninstall        Stop the background service and stop starting at login
   tunnel <host>    Put DeskBridge on your own hostname via Cloudflare, e.g. bridge.example.com
   tunnel quick     Use a free trycloudflare.com address (changes on restart)
   set-password     Set the password AI apps sign in with
@@ -73,6 +75,49 @@ async function askHidden(question: string): Promise<string> {
   return answer;
 }
 
+function autostartCommand(args: string[]) {
+  const sub = args[0] ?? 'status';
+  const s = autostartStatus();
+  if (!s.supported) throw new Error(`Starting at login is not supported on ${platform()} yet.`);
+  if (sub === 'status') {
+    console.log(s.enabled ? `On: DeskBridge starts when you log in${s.openDashboard ? ' and opens the dashboard' : ''}. Turn off: deskbridge autostart off` : 'Off. Turn on: deskbridge autostart on');
+    return;
+  }
+  if (sub === 'on') {
+    console.log(setAutostart(true, args.includes('--open')));
+    patchConfigFile({ autostartSetUp: true });
+    return;
+  }
+  if (sub === 'off') {
+    console.log(setAutostart(false));
+    patchConfigFile({ autostartSetUp: true });
+    return;
+  }
+  throw new Error('Usage: deskbridge autostart on|off|status  (on --open also opens the dashboard at login)');
+}
+
+/**
+ * First start: turn on starting at login, once, and say so. Never again after that, so
+ * "deskbridge autostart off" sticks. Under npx the path changes every run, so only a hint.
+ */
+function firstRunAutostart(): string | undefined {
+  const cfg = loadConfig();
+  if (cfg.autostartSetUp) return undefined;
+  const s = autostartStatus();
+  if (!s.supported) return undefined;
+  if (s.enabled) {
+    patchConfigFile({ autostartSetUp: true });
+    return undefined;
+  }
+  try {
+    setAutostart(true);
+    patchConfigFile({ autostartSetUp: true });
+    return 'on: DeskBridge will start when you log in (turn off: deskbridge autostart off)';
+  } catch (err) {
+    return `off: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
 async function start(open: boolean) {
   const cfg = loadConfig();
   if (!(await portFree(cfg.port)) || !(await portFree(cfg.dashboardPort))) {
@@ -81,6 +126,7 @@ async function start(open: boolean) {
     if (open && link) openBrowser(link);
     return;
   }
+  const autostartNote = firstRunAutostart();
   const rt = new Runtime();
   const mcp = express();
   mcp.use(rt.handler);
@@ -96,6 +142,7 @@ async function start(open: boolean) {
     console.log(`  Dashboard:     ${link}`);
     console.log(`  Connector URL: ${rt.connectorUrl()}`);
     console.log(`  Shared folders: ${rt.cfg.allowedRoots.join(', ') || 'none yet (add them in the dashboard)'}`);
+    if (autostartNote) console.log(`  Start at login: ${autostartNote}`);
     if (!rt.cfg.passwordHash) console.log('  Next: open the dashboard and set a password.');
     if (open) openBrowser(link);
   });
@@ -226,6 +273,8 @@ async function main() {
       return approvalsCommand([]);
     case 'approve':
       return approvalsCommand(rest);
+    case 'autostart':
+      return autostartCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { PKG_ROOT } from './version.js';
@@ -12,8 +12,20 @@ function startCommand(): { node: string; script: string } {
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+const PLIST = () => join(homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`);
+const UNIT = () => join(homedir(), '.config', 'systemd', 'user', 'deskbridge.service');
+
+export interface InstallOptions {
+  /** Also open the dashboard in the browser when DeskBridge starts at login. Default false. */
+  open?: boolean;
+  /** Start it now as well (the CLI does). The dashboard passes false: it is already running. */
+  now?: boolean;
+}
+
 /** Start DeskBridge at login: launchd on macOS, systemd --user on Linux, Task Scheduler on Windows. */
-export function install(): string {
+export function install(opts: InstallOptions = {}): string {
+  const now = opts.now ?? true;
+  const openFlag = opts.open ? '' : ' --no-open';
   const { node, script } = startCommand();
   if (!existsSync(script)) throw new Error(`Build first: ${script} is missing (npm run build).`);
   if (PKG_ROOT.includes('_npx')) {
@@ -32,16 +44,17 @@ export function install(): string {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${LABEL}</string>
-  <key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(script)}</string><string>start</string><string>--no-open</string></array>
+  <key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(script)}</string><string>start</string>${opts.open ? '' : '<string>--no-open</string>'}</array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(process.env.PATH ?? '')}</string></dict>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>AbandonProcessGroup</key><true/>
   <key>StandardOutPath</key><string>${xml(join(logDir, 'server.log'))}</string>
   <key>StandardErrorPath</key><string>${xml(join(logDir, 'server.log'))}</string>
 </dict></plist>
 `,
     );
+    if (!now) return `DeskBridge will start when you log in (${plist}).`;
     const uid = process.getuid?.() ?? 501;
     try {
       execFileSync('launchctl', ['bootout', `gui/${uid}/${LABEL}`], { stdio: 'ignore' });
@@ -63,7 +76,7 @@ Description=DeskBridge
 After=network-online.target
 
 [Service]
-ExecStart="${node}" "${script}" start --no-open
+ExecStart="${node}" "${script}" start${openFlag}
 Restart=always
 RestartSec=5
 # Jobs run in their own process groups; let them finish if the server restarts.
@@ -75,14 +88,14 @@ WantedBy=default.target
 `,
     );
     execFileSync('systemctl', ['--user', 'daemon-reload']);
-    execFileSync('systemctl', ['--user', 'enable', '--now', 'deskbridge.service']);
+    execFileSync('systemctl', ['--user', 'enable', ...(now ? ['--now'] : []), 'deskbridge.service']);
     return `Installed as a systemd user service (${unit}). Logs: journalctl --user -u deskbridge`;
   }
 
   if (os === 'win32') {
-    const tr = `"${node}" "${script}" start --no-open`;
+    const tr = `"${node}" "${script}" start${openFlag}`;
     execFileSync('schtasks', ['/Create', '/SC', 'ONLOGON', '/TN', 'DeskBridge', '/TR', tr, '/RL', 'LIMITED', '/F']);
-    execFileSync('schtasks', ['/Run', '/TN', 'DeskBridge']);
+    if (now) execFileSync('schtasks', ['/Run', '/TN', 'DeskBridge']);
     return 'Installed as a Task Scheduler task that starts at login.';
   }
 
@@ -115,4 +128,44 @@ export function uninstall(): string {
     return 'Removed the Task Scheduler task.';
   }
   return 'Nothing to remove.';
+}
+
+/** Whether DeskBridge starts at login on this computer, and whether it then opens the dashboard. */
+export function autostartStatus(): { supported: boolean; enabled: boolean; openDashboard: boolean } {
+  const os = platform();
+  const opens = (file: string) => existsSync(file) && !readFileSync(file, 'utf8').includes('--no-open');
+  if (os === 'darwin') return { supported: true, enabled: existsSync(PLIST()), openDashboard: opens(PLIST()) };
+  if (os === 'linux') return { supported: true, enabled: existsSync(UNIT()), openDashboard: opens(UNIT()) };
+  if (os === 'win32') {
+    try {
+      const xmlOut = execFileSync('schtasks', ['/Query', '/TN', 'DeskBridge', '/XML'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      return { supported: true, enabled: true, openDashboard: !xmlOut.includes('--no-open') };
+    } catch {
+      return { supported: true, enabled: false, openDashboard: false };
+    }
+  }
+  return { supported: false, enabled: false, openDashboard: false };
+}
+
+/**
+ * The dashboard switch. Changes only what happens at the next login: it never starts a second
+ * copy now, and never stops the DeskBridge that is running (it may be this very process).
+ */
+export function setAutostart(enabled: boolean, openDashboard = false): string {
+  if (enabled) return install({ open: openDashboard, now: false });
+  const os = platform();
+  if (os === 'darwin') {
+    rmSync(PLIST(), { force: true });
+    return 'DeskBridge will no longer start when you log in.';
+  }
+  if (os === 'linux') {
+    try {
+      execFileSync('systemctl', ['--user', 'disable', 'deskbridge.service'], { stdio: 'ignore' });
+    } catch {
+      // not enabled
+    }
+    rmSync(UNIT(), { force: true });
+    return 'DeskBridge will no longer start when you log in.';
+  }
+  return uninstall();
 }

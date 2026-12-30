@@ -16,11 +16,12 @@ Connect any AI to the AI on any of your machines.
 npx deskbridge-cli                   # starts DeskBridge and opens the setup guide
 ```
 
-The guide in your browser takes four steps: set a password, choose folders, put the computer online, and add the connector to Claude. Then, to keep it running:
+The guide in your browser takes four steps: set a password, choose folders, put the computer online, and add the connector to Claude. When you install it globally, the first start also sets DeskBridge to start when you log in, and says so in the terminal. Change that any time with `deskbridge autostart on|off|status`.
 
 ```sh
 npm install -g deskbridge-cli
-deskbridge install                   # start at login (macOS, Linux, Windows)
+deskbridge                           # first start: opens the guide, turns on start at login
+deskbridge install                   # optional: also run it in the background right now
 deskbridge claude                    # use Claude Code as usual, now reachable live
 ```
 
@@ -116,8 +117,10 @@ Gemini CLI speaks ACP itself. Claude Code and Codex go through their ACP adapter
 ```sh
 npx deskbridge-cli                   # try it
 npm install -g deskbridge-cli        # or keep it
-deskbridge install                   # start at login: launchd, systemd --user or Task Scheduler
+deskbridge install                   # run in the background now and at login: launchd, systemd --user or Task Scheduler
 ```
+
+The first start of a global install turns on starting at login (`deskbridge autostart status` shows it, `deskbridge autostart off` turns it off). Under `npx` the path changes every run, so it stays off until you install globally.
 
 The first start opens the dashboard at `http://127.0.0.1:8788` with a private link. Later, `deskbridge dashboard` opens it again. The browser stays signed in across restarts.
 
@@ -356,7 +359,8 @@ The task tools appear only after you turn on "Sending tasks" in the dashboard.
 | `deskbridge` / `deskbridge start` | Start the server and open the dashboard (`--no-open` to skip the browser) |
 | `deskbridge dashboard` | Open the dashboard of a running DeskBridge |
 | `deskbridge claude [flags]` | Start Claude Code as usual, reachable live from your phone |
-| `deskbridge install` / `uninstall` | Start at login, or stop doing so |
+| `deskbridge autostart on\|off\|status` | Start at login (on after the first start of a global install; `on --open` also opens the dashboard). Off takes effect at the next login and doesn't stop a running DeskBridge |
+| `deskbridge install` / `uninstall` | Run in the background now and at every login, or stop the service and starting at login |
 | `deskbridge tunnel <host>` / `tunnel quick` | Your own address on Cloudflare, or a free quick address |
 | `deskbridge run <agent> <task>` | Start a live ACP run (`--cwd`, `--session`) |
 | `deskbridge watch [runId]` | Follow a live run and answer its approvals |

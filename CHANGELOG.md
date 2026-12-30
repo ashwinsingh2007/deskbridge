@@ -6,6 +6,7 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Added
 
+- Start at login is set up on the first start of a global install, and the terminal says so. `deskbridge autostart on|off|status` changes it later (`on --open` also opens the dashboard at login); turning it off never stops a running DeskBridge.
 - Jarvis mode: a local-only API on `127.0.0.1:8789/jarvis/v1` for the Jarvis app. It pairs with a 6-digit code you allow in the dashboard, then can call any DeskBridge tool (list and search sessions, send to a session, read jobs and session context, run Claude Code, Codex or Gemini CLI) and stream run events. Paired apps can be revoked from the dashboard.
 - The dashboard's Memory tab (browse, search, edit and delete notes), which was missing from the shared memory change.
 - Shared memory: any allowed AI app can save a note (`memory_save`) and any other can find and read it later (`memory_search`, `memory_read`, `memory_list`, `memory_update`, `memory_delete` with a confirm flag). Notes are markdown files in `~/.deskbridge/memory/` with a SQLite full-text index; likely secrets are redacted. A Memory tab on the dashboard browses, searches, edits and deletes notes, and turns the feature on or off.
@@ -17,6 +18,7 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Fixed
 
+- macOS login item: launchd restarts DeskBridge only after a crash, so a second copy that exits because DeskBridge already runs no longer restarts every 10 seconds.
 - Sign-in no longer gets stuck on the password page for apps whose callback redirects on to another site, such as Meta's Muse (`agent.meta.ai` then `muse.ai`). Browsers check the page's `form-action` rule on every redirect after the form is posted, so DeskBridge now hands the code back with a plain navigation instead.
 
 ## 0.4.0 - 2026-12-22
