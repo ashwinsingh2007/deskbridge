@@ -15,6 +15,7 @@ import type { AcpManager } from './acp.js';
 import { registerRunTools } from './run-tools.js';
 import { registerMemoryTools } from './memory-tools.js';
 import type { MemoryStore } from './memory.js';
+import type { RouteResult } from './router.js';
 
 const run = promisify(execFile);
 
@@ -49,6 +50,8 @@ export interface ToolDeps {
   memory?: MemoryStore;
   /** Is this app still on the allowed apps list? */
   clientAllowed?: (clientId?: string) => boolean;
+  /** Pick the session a message belongs to, with the user's configured AI (the router). */
+  route?: (text: string) => Promise<RouteResult>;
 }
 
 /** Wrap a handler so every call is timed, logged (with who asked) and turned into a tool error on failure. */
@@ -454,6 +457,25 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   if (deps.cfg.send.enabled && deps.jobs) registerSendTools(server, deps, agentArg);
   if (deps.cfg.send.enabled && deps.acp) registerRunTools(server, deps);
   registerMemoryTools(server, deps);
+  if (deps.route) {
+    const routeFn = deps.route;
+    server.registerTool(
+      'route_message',
+      {
+        title: 'Find the session a message belongs to',
+        description:
+          "When you don't know which local session should get some work, describe it here. DeskBridge asks the user's own configured AI to pick the session (running ones first, then closed ones) and returns it, or a short list when it isn't sure. Then call send_to_session with the sessionId. It sends nothing itself.",
+        inputSchema: { message: z.string().min(1).max(4000).describe('The work or question, in plain words') },
+        annotations: ro,
+      },
+      audited(deps, 'route_message', async (a: { message: string }) => {
+        const r = await routeFn(a.message);
+        const view = (s: { agent: string; sessionId: string; title?: string; cwd?: string }) => ({ agent: s.agent, sessionId: s.sessionId, title: s.title, folder: s.cwd });
+        const out = r.kind === 'session' ? { decision: 'session', ...view(r.session), round: r.round, confidence: r.confidence } : r.kind === 'ask' ? { decision: 'unsure', options: r.options.map(view) } : { decision: 'none' };
+        return { text: `${DATA_NOTE}\n${JSON.stringify(out, null, 2)}`, summary: r.kind === 'session' ? `-> ${r.session.title ?? r.session.sessionId}` : r.kind };
+      }),
+    );
+  }
 }
 
 function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOptional<z.ZodString>): void {

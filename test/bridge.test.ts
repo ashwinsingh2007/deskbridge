@@ -263,7 +263,7 @@ describe('OAuth + MCP over HTTP', () => {
 
     const list = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
     expect(list.json.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(
-      ['answer_question', 'get_session_context', 'git_log', 'list_agents', 'list_dir', 'list_pending', 'list_sessions', 'memory_delete', 'memory_list', 'memory_read', 'memory_save', 'memory_search', 'memory_update', 'read_file', 'search_sessions'],
+      ['answer_question', 'get_session_context', 'git_log', 'list_agents', 'list_dir', 'list_pending', 'list_sessions', 'memory_delete', 'memory_list', 'memory_read', 'memory_save', 'memory_search', 'memory_update', 'read_file', 'route_message', 'search_sessions'],
     );
 
     const read = await mcp(tokens.access_token, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_file', arguments: { path: 'proj/a.txt', offset: 2, limit: 1 } } });

@@ -89,6 +89,10 @@ const ConfigSchema = z.object({
   /** send_to_session: runs a local AI tool headless. */
   /** Local ports reachable through your address at /x/<name>/, for paired devices only (deskbridge expose). */
   expose: z.array(z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/), port: z.number().int().min(1).max(65535) })).default([]),
+  /** The AI that picks a session when a message names none (your own CLI or API key; DeskBridge has none). */
+  router: z
+    .object({ provider: z.enum(['claude-code', 'gemini', 'codex', 'anthropic', 'off']).default('claude-code'), model: z.string().optional() })
+    .default({ provider: 'claude-code' }),
   /** Shared memory: notes any allowed AI app can save and read (memory_* tools). */
   memory: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
   send: z

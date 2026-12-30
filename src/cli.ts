@@ -13,6 +13,7 @@ import { Runtime } from './runtime.js';
 import { buildDashboard } from './dashboard.js';
 import { buildJarvisApi, callTool } from './jarvis.js';
 import { buildHooks, HookStore, HOOK_NAME } from './channels.js';
+import { sessionLabel } from './router.js';
 import { buildExpose, EXPOSE_NAME } from './expose.js';
 import { TunnelManager, TunnelError, type TunnelState } from './tunnel.js';
 import { install, uninstall, autostartStatus, setAutostart } from './service.js';
@@ -33,6 +34,8 @@ Usage: deskbridge [command]
                    only for devices you pair in the dashboard. expose list | expose remove <name>
   hook add <session> [--name n]  A webhook address that delivers straight to that session
                    (its title, folder name or id). hook list | hook remove <name>
+  router <claude-code|gemini|codex|anthropic|off> [--model m]  The AI that picks a session
+                   when a message names none. router test "<message>" shows its choice
   autostart on|off|status  Start DeskBridge when you log in (on after the first start;
                    add --open to also open the dashboard). Off stops it at the next login
   install          Start DeskBridge in the background now and at every login
@@ -79,6 +82,31 @@ async function askHidden(question: string): Promise<string> {
   rl.close();
   process.stdout.write('\n');
   return answer;
+}
+
+async function routerCommand(args: string[]) {
+  const cfg = loadConfig();
+  const sub = args[0] ?? 'status';
+  if (sub === 'status') return console.log(`Router AI: ${cfg.router.provider}${cfg.router.model ? ` (${cfg.router.model})` : ''}. Change: deskbridge router <claude-code|gemini|codex|anthropic|off> [--model m]`);
+  if (sub === 'test') {
+    const text = args.slice(1).join(' ').trim();
+    if (!text) throw new Error('Usage: deskbridge router test "the message to route"');
+    const rt = new Runtime();
+    try {
+      const r = await rt.routeMessage(text);
+      const label = (s: Parameters<typeof sessionLabel>[0]) => `${sessionLabel(s)} (${s.cwd ?? '?'})`;
+      if (r.kind === 'session') console.log(`-> ${label(r.session)}  [round ${r.round}, confidence ${r.confidence}]`);
+      else if (r.kind === 'ask') console.log(`Not sure. Would ask: ${r.options.map(label).join('  or  ')}`);
+      else console.log('No session fits.');
+    } finally {
+      rt.stop();
+    }
+    return;
+  }
+  if (!['claude-code', 'gemini', 'codex', 'anthropic', 'off'].includes(sub)) throw new Error('Usage: deskbridge router <claude-code|gemini|codex|anthropic|off> [--model m]  |  router test "<message>"');
+  const i = args.indexOf('--model');
+  patchConfigFile({ router: { provider: sub, model: i >= 0 ? args[i + 1] : '' } }); // '' clears a model set for another provider
+  console.log(`Router AI: ${sub}${i >= 0 ? ` (${args[i + 1]})` : ''}.${sub === 'anthropic' ? ' Put DESKBRIDGE_ROUTER_ANTHROPIC_KEY=... in ~/.deskbridge/.env.' : ''}`);
 }
 
 function hookCommand(args: string[]) {
@@ -357,6 +385,8 @@ async function main() {
       return exposeCommand(rest);
     case 'hook':
       return hookCommand(rest);
+    case 'router':
+      return routerCommand(rest);
     case 'install':
       return console.log(install());
     case 'uninstall':

@@ -6,6 +6,7 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ### Added
 
+- The router: when a message names no session, your own AI (Claude Code by default, or Gemini CLI, Codex CLI or an Anthropic API key) picks one in up to four rounds (running sessions by name, then with recent messages, then closed sessions the same way) and stops when confident, or returns up to three choices to ask about. `deskbridge router` sets the AI; `deskbridge router test "..."` shows a choice without sending. New MCP tool `route_message`. Step 2 of #13.
 - `deskbridge hook add <session> --name <name>`: a secret webhook address (`/x/hook/<name>/<secret>`) that delivers events from GitHub, Sentry, Stripe and others straight into one session, with no AI involved. Events are marked as outside data; unmatched ones are kept in an inbox (dashboard API `/api/inbox`). First step of #13.
 - `deskbridge expose <port> --name <name>`: reach a local app from anywhere at `<your address>/x/<name>/` through the existing tunnel, HTTP and WebSockets. Only devices paired with a 6-digit code you allow in the dashboard get through; their tokens can be revoked there. `expose list` and `expose remove <name>`; changes apply to a running DeskBridge without a restart.
 

@@ -407,6 +407,27 @@ deskbridge hook remove github
 
 The secret part of the address works like a password, and DeskBridge keeps only its hash. A wrong name or secret gets a 404. The session receives the event body (up to 6,000 characters), marked as data from an external service, along with the event type when the provider sends one, such as GitHub's `X-GitHub-Event`. If the session is open under `deskbridge claude`, the event appears in that terminal; otherwise it runs as a background job in that session. If no session matches, the event is kept in the inbox, not guessed at. This is the first step of incoming channels and routing ([#13](https://github.com/ashwinsingh2007/deskbridge/issues/13)).
 
+## The router: finding the session for a message
+
+When a message names no session, for example a plain Telegram message, DeskBridge asks your own AI which session it belongs to. DeskBridge has no AI of its own: it uses your Claude Code (default, with the cheap `haiku` model), Gemini CLI, Codex CLI or an Anthropic API key.
+
+It asks in at most four rounds, each showing a little more, and stops as soon as the AI is confident:
+
+1. running sessions (open in a terminal, or active in the last two hours), names only;
+2. running sessions with their folder, first prompt and last five messages;
+3. closed sessions, names only;
+4. closed sessions with their folder and last five messages.
+
+If it's still unsure, it comes back with up to three choices to ask you. The AI only sees names and short excerpts from sessions in your shared folders.
+
+```sh
+deskbridge router                            # which AI it uses
+deskbridge router gemini --model gemini-2.5-flash
+deskbridge router test "the signup page is broken again"   # shows its choice, sends nothing
+```
+
+For an API key, run `deskbridge router anthropic` and put `DESKBRIDGE_ROUTER_ANTHROPIC_KEY=...` in `~/.deskbridge/.env`. Connected AI apps can use it too: the `route_message` tool returns the session for a described task, then `send_to_session` delivers it.
+
 ## Expose a local app to your phone
 
 `deskbridge expose <port> --name <name>` makes a local app (say a server on port 3000) reachable from anywhere at `https://<your address>/x/<name>/`, through the tunnel DeskBridge already runs. Only devices you pair can use it.

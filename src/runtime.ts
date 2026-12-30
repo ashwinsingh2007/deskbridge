@@ -5,6 +5,7 @@ import { statSync } from 'node:fs';
 import type { Exposure } from './expose.js';
 import { JarvisPairing } from './jarvis.js';
 import { Inbox, HookStore } from './channels.js';
+import { route, askWith, type RouterSources, type RouteResult } from './router.js';
 import { PathPolicy } from './paths.js';
 import { SessionStore } from './sessions.js';
 import { SearchIndex } from './search.js';
@@ -97,6 +98,7 @@ export class Runtime {
       clientName: (id) => this.provider.clientName(id),
       memory: this.memory,
       clientAllowed: (id) => this.provider.clientAllowed(id),
+      route: (text) => this.routeMessage(text),
     };
     this.mcp = buildMcpApp(this.publicUrl, this.provider, this.deps);
   }
@@ -123,6 +125,20 @@ export class Runtime {
     } catch {
       // a half-written or invalid file: keep the settings in use
     }
+  }
+
+  routerSources(): RouterSources {
+    const d = this.deps;
+    return {
+      sessions: () => d.sessions.list({ limit: 200 }),
+      liveIds: () => new Set((d.live?.list() ?? []).map((l) => l.sessionId)),
+      recent: async (s, n) => (await d.sessions.context(s.sessionId, { agent: s.agent, messages: n, maxCharsPerMessage: 300 })).messages,
+    };
+  }
+
+  /** Which session a message that names none belongs to, decided by the user's configured AI. */
+  routeMessage(text: string): Promise<RouteResult> {
+    return route(text, this.routerSources(), askWith(this.cfg.router));
   }
 
   exposures(): Exposure[] {
