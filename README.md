@@ -424,6 +424,8 @@ In the chat:
 - `@careertap fix the signup test` (or `/to careertap ...`) goes straight to the session with that title or folder name.
 - A plain message goes through the router (below). When it isn't sure, the bot asks which session with buttons.
 - The reply comes back in the chat. Longer work runs in the background, and the bot sends the answer when it's done.
+- When a session you messaged asks a question or wants permission ("Do you want to run …?"), the bot shows it with buttons, and your tap is entered in that terminal. This works for sessions open under `deskbridge claude`.
+- Messages for one session wait their turn: the next one goes in when the previous work, including a background job, is over. While a session waits for an answer, new messages for it are queued and the bot says so.
 
 Only the Telegram user ids you allow get through. Anyone else is told their id once and ignored.
 

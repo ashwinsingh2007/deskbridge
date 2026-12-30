@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TelegramChannel, chatText, type TgApi, type Delivery } from '../src/telegram.js';
-import { Inbox } from '../src/channels.js';
+import { Inbox, SessionQueue } from '../src/channels.js';
 import type { RouteResult } from '../src/router.js';
 import type { SessionSummary } from '../src/agents/types.js';
 
@@ -124,5 +124,80 @@ describe('Telegram state file', () => {
     const f = join(tmp, 'state-check.json');
     const ch = new TelegramChannel({ api: async (m) => (m === 'getUpdates' ? [{ update_id: 7 }] : true), allowed: () => [], sessions: () => [], route: async () => ({ kind: 'none' }), deliver: async () => ({ ok: true, text: '' }), waitJob: async () => '', inbox: new Inbox(tmp), stateFile: f });
     return ch.pollOnce(0).then(() => expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ offset: 8 }));
+  });
+});
+
+describe('step 4: queue and prompts back to the chat', () => {
+  it('runs messages for one session one at a time, other sessions side by side', async () => {
+    const q = new SessionQueue();
+    const order: string[] = [];
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const a1 = q.run('A', async () => (await wait(30), order.push('A1')) as unknown as void);
+    const a2 = q.run('A', async () => void order.push('A2'));
+    const b1 = q.run('B', async () => void order.push('B1'));
+    expect(q.size('A')).toBe(2);
+    await Promise.all([a1, a2, b1]);
+    expect(order).toEqual(['B1', 'A1', 'A2']);
+    expect(q.size('A')).toBe(0);
+  });
+
+  function withPrompts(deliveries: Delivery[]) {
+    const calls: { method: string; params: any }[] = [];
+    const answered: { sessionId: string; option: number }[] = [];
+    let prompts: { sessionId: string; question: string; options: { n: number; label: string }[] }[] = [];
+    const dir = join(tmp, Math.random().toString(36).slice(2));
+    mkdirSync(dir);
+    let i = 0;
+    const ch = new TelegramChannel({
+      api: async (method, params) => (calls.push({ method, params }), true),
+      allowed: () => [ME],
+      sessions: () => sessions,
+      route: async () => ({ kind: 'none' }),
+      deliver: async () => deliveries[Math.min(i++, deliveries.length - 1)],
+      waitJob: async () => 'done',
+      inbox: new Inbox(dir),
+      stateFile: join(dir, 's.json'),
+      prompts: async () => prompts,
+      answer: async (sessionId, option) => (answered.push({ sessionId, option }), `Answered with "${option}".`),
+      retry: { everyMs: 5, forMs: 2000 },
+    });
+    const sent = () => calls.filter((c) => c.method === 'sendMessage').map((c) => c.params);
+    return { ch, sent, answered, setPrompts: (p: typeof prompts) => (prompts = p), attempts: () => i };
+  }
+
+  it('sends a live session\'s question to the chat with buttons, and answers it from a button', async () => {
+    const t = withPrompts([{ ok: true, text: 'On it.' }]);
+    await t.ch.handle({ update_id: 1, message: { from: { id: ME }, chat: { id: CHAT }, text: '@careertap run the migration' } });
+    t.setPrompts([{ sessionId: 'a1', question: 'Do you want to run npm run migrate?', options: [{ n: 1, label: 'Yes' }, { n: 2, label: 'No' }] }]);
+    await t.ch.checkPrompts();
+    await t.ch.checkPrompts(); // shown once, not again
+    const q = t.sent().filter((m) => m.text.includes('asks'));
+    expect(q).toHaveLength(1);
+    expect(q[0].text).toContain('Do you want to run npm run migrate?');
+    const data = q[0].reply_markup.inline_keyboard[0][0].callback_data;
+    await t.ch.handle({ update_id: 2, callback_query: { id: 'c', from: { id: ME }, message: { chat: { id: CHAT } }, data } });
+    expect(t.answered).toEqual([{ sessionId: 'a1', option: 1 }]);
+    expect(t.sent().at(-1).text).toContain('Answered');
+    t.ch.stop();
+  });
+
+  it('keeps a message queued while the session waits for an answer, then delivers it', async () => {
+    const t = withPrompts([{ ok: false, text: 'The session "career tap" is waiting for an answer (permission). Call list_pending…' }, { ok: true, text: 'Delivered now.' }]);
+    await t.ch.handle({ update_id: 1, message: { from: { id: ME }, chat: { id: CHAT }, text: '@careertap next step' } });
+    expect(t.attempts()).toBe(2);
+    expect(t.sent().some((m) => m.text.includes('waiting for an answer first'))).toBe(true);
+    expect(t.sent().at(-1).text).toContain('Delivered now.');
+    t.ch.stop();
+  });
+
+  it('tells the sender when a message waits behind another for the same session', async () => {
+    const t = withPrompts([{ ok: true, text: 'Working…', jobId: 'j1' }, { ok: true, text: 'Second.' }]);
+    const first = t.ch.handle({ update_id: 1, message: { from: { id: ME }, chat: { id: CHAT }, text: '@careertap one' } });
+    const second = t.ch.handle({ update_id: 2, message: { from: { id: ME }, chat: { id: CHAT }, text: '@careertap two' } });
+    await Promise.all([first, second]);
+    expect(t.sent().some((m) => m.text.includes('1 message ahead'))).toBe(true);
+    const texts = t.sent().map((m) => m.text);
+    expect(texts.findIndex((x) => x.includes('finished'))).toBeLessThan(texts.findIndex((x) => x.includes('Second.')));
+    t.ch.stop();
   });
 });

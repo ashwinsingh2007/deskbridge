@@ -70,6 +70,38 @@ export class Inbox {
   }
 }
 
+// ---------- one message at a time per session ----------
+
+/**
+ * Messages for one session run one after another: the next starts when the previous one's work
+ * (including a background job) is over. Different sessions run side by side.
+ */
+export class SessionQueue {
+  private tails = new Map<string, Promise<void>>();
+  private depth = new Map<string, number>();
+
+  /** How many messages are waiting or running for this session. */
+  size(sessionId: string): number {
+    return this.depth.get(sessionId) ?? 0;
+  }
+
+  run(sessionId: string, task: () => Promise<void>): Promise<void> {
+    this.depth.set(sessionId, this.size(sessionId) + 1);
+    const next = (this.tails.get(sessionId) ?? Promise.resolve())
+      .then(task)
+      .catch(() => undefined)
+      .finally(() => {
+        const n = this.size(sessionId) - 1;
+        if (n <= 0) {
+          this.depth.delete(sessionId);
+          this.tails.delete(sessionId);
+        } else this.depth.set(sessionId, n);
+      });
+    this.tails.set(sessionId, next);
+    return next;
+  }
+}
+
 // ---------- per-session webhooks ----------
 
 export interface Hook {

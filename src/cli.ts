@@ -321,6 +321,14 @@ async function start(open: boolean) {
         }
         return 'Still running after 30 minutes. Check it on the dashboard.';
       },
+      prompts: async () => {
+        const data = splitToolText((await tool('list_pending', {})).text).data as { sessions?: { sessionId: string; question: string; options: { n: number; label: string }[] }[] } | undefined;
+        return (data?.sessions ?? []).map((p) => ({ sessionId: p.sessionId, question: p.question, options: p.options }));
+      },
+      answer: async (sessionId, option) => {
+        const r = await tool('answer_question', { sessionId, option });
+        return r.isError ? r.text : r.text.split('\n')[0];
+      },
       inbox: rt.inbox,
       stateFile: telegramStateFile(rt.cfg.dataDir),
     });
