@@ -81,6 +81,7 @@ Only sessions whose working folder is inside a shared folder are shown. `search_
 The diagram source is in [docs/diagrams/message-flow.mmd](https://github.com/ashwinsingh2007/deskbridge/blob/main/docs/diagrams/message-flow.mmd).
 
 - **Live delivery.** Start Claude Code with `deskbridge claude` (plus any flags you normally use, for example `deskbridge claude --dangerously-skip-permissions`). You get the normal Claude Code screen. A message from your phone appears in that terminal as a new turn, Claude Code works on it in front of you, and the reply goes back to the app. This uses Claude Code's own per-session inbox and token; your global Claude Code settings are not changed. A message can't answer a permission prompt or dialog that is open in the terminal; DeskBridge reports that instead.
+- **Slow live replies.** If the session is still working when the wait ends (up to 50 seconds), the answer includes a job id that starts with `live-`. DeskBridge keeps reading the session's reply, and `get_job` with that id returns it once the session goes idle, with status `done`, `ended` (the terminal closed) or `timed_out` (after an hour). The id survives a restart of DeskBridge.
 - **Background jobs.** For every other session, DeskBridge runs the tool headless (`claude -p`, `codex exec`, `gemini -p`) in the session's folder. It waits up to 50 seconds; longer work returns a job id you can check with `get_job` or watch in the dashboard. The same task sent twice within five minutes is not started twice.
 
 ### Answering questions and permission prompts from anywhere
@@ -345,7 +346,7 @@ Follow [step 4 of the setup](#4-add-the-connector-to-claude) with `https://bridg
 | `send_to_session` | Sends a message: live into an open session, or as a background job |
 | `list_pending` | Questions, permission prompts and approvals waiting for an answer, with full text and options |
 | `answer_question` | Answers a live session's question or permission prompt by option or typed text |
-| `get_job`, `cancel_job` | Checks or stops a background job |
+| `get_job`, `cancel_job` | Checks or stops a background job; `get_job` also returns the final reply of a slow live delivery (`live-…` id) |
 | `run_agent`, `get_run`, `cancel_run` | Live ACP runs |
 | `list_approvals`, `answer_approval` | Permission requests from live runs |
 | `list_dir`, `read_file`, `git_log` | Files and git history in shared folders |

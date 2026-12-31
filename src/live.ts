@@ -270,14 +270,21 @@ export class LiveRegistry {
  * Returns the assistant text written after `since`, and whether the turn looks finished
  * (the session went back to idle after we posted).
  */
+/** Carried between calls, so a reply watched in several waits still sees that the session got busy. */
+export interface ReplyWatch {
+  sawBusy: boolean;
+  /** Checks in a row that found the session gone. */
+  missing?: number;
+}
+
 export async function waitForReply(
   transcript: string,
   since: number,
   seconds: number,
   statusOf: () => string | undefined,
-): Promise<{ text: string; finished: boolean; tools: string[] }> {
+  watch: ReplyWatch = { sawBusy: false },
+): Promise<{ text: string; finished: boolean; tools: string[]; gone?: boolean }> {
   const until = Date.now() + seconds * 1000;
-  let sawBusy = false;
   let text = '';
   const tools: string[] = [];
   const read = () => {
@@ -303,9 +310,11 @@ export async function waitForReply(
   };
   while (Date.now() < until) {
     const st = statusOf();
-    if (st && st !== 'idle') sawBusy = true;
+    if (st && st !== 'idle') watch.sawBusy = true;
+    watch.missing = st === undefined ? (watch.missing ?? 0) + 1 : 0;
     read();
-    if (sawBusy && st === 'idle' && Date.now() - since > 1500) return { text, finished: true, tools };
+    if (watch.sawBusy && st === 'idle' && Date.now() - since > 1500) return { text, finished: true, tools };
+    if (watch.missing >= 5) return { text, finished: false, tools, gone: true }; // the terminal session closed
     await new Promise((r) => setTimeout(r, 1000));
   }
   read();

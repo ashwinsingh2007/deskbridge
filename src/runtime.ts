@@ -5,6 +5,7 @@ import { statSync } from 'node:fs';
 import type { Exposure } from './expose.js';
 import { JarvisPairing } from './jarvis.js';
 import { Inbox, HookStore } from './channels.js';
+import { LiveDeliveries } from './deliveries.js';
 import { route, askWith, type RouterSources, type RouteResult } from './router.js';
 import { PathPolicy } from './paths.js';
 import { SessionStore } from './sessions.js';
@@ -37,6 +38,7 @@ export class Runtime {
   cfg: Config;
   readonly audit: AuditLog;
   readonly jobs: JobRunner;
+  readonly deliveries: LiveDeliveries;
   readonly acp: AcpManager;
   readonly provider: BridgeAuthProvider;
   readonly memory: MemoryStore;
@@ -60,6 +62,7 @@ export class Runtime {
     this.cfg = loadConfig(path);
     this.audit = new AuditLog(this.cfg.dataDir);
     this.jobs = new JobRunner(this.cfg.dataDir, this.cfg.send);
+    this.deliveries = new LiveDeliveries(this.cfg.dataDir);
     this.acp = new AcpManager(this.cfg.dataDir, [], { permissionTimeoutMinutes: this.cfg.send.approvalTimeoutMinutes, maxConcurrent: this.cfg.send.maxConcurrent });
     this.provider = new BridgeAuthProvider(() => this.cfg, new AuthStore(this.cfg.dataDir));
     this.memory = new MemoryStore(this.cfg.dataDir);
@@ -93,6 +96,7 @@ export class Runtime {
       search: this.search,
       audit: this.audit,
       jobs: this.jobs,
+      deliveries: this.deliveries,
       acp: this.acp,
       live: new LiveRegistry(this.cfg.dataDir),
       clientName: (id) => this.provider.clientName(id),
@@ -176,6 +180,9 @@ export class Runtime {
 
   /** Start background work: the tunnel and the search index. */
   startBackground(): void {
+    // Live deliveries that were still being watched when DeskBridge stopped.
+    const live = new LiveRegistry(this.cfg.dataDir);
+    this.deliveries.resume((id) => live.find(id)?.status);
     this.tunnel.start(this.cfg.tunnel);
     const index = () => void this.deps.search.refresh(120_000).catch((e) => console.error('index refresh failed:', e));
     index();

@@ -252,6 +252,9 @@ export class TelegramChannel {
 
 /** How a session's answer reads in a chat, from send_to_session / get_job output split into note and data. */
 export function chatText(note: string, data: unknown): { text: string; jobId?: string } {
+  // A live terminal delivery still working: its jobId (live-…) is in the note; keep following it.
+  const live = /get_job with jobId (live-[0-9a-f-]{36})/.exec(note);
+  if (live) return { text: `${typeof data === 'string' && data && data !== '(no reply text yet)' ? data + '\n\n' : ''}Still working. I'll send the answer here when it's done.`, jobId: live[1] };
   if (typeof data === 'string') return { text: data ? `${note ? note.split('.')[0] + '.\n\n' : ''}${data}` : note };
   const job = data as { jobId?: string; status?: string; result?: string; error?: string } | undefined;
   if (job?.jobId) {

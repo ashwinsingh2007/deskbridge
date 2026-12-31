@@ -4,6 +4,10 @@ Notable changes to DeskBridge are listed here. The format is based on [Keep a Ch
 
 ## Unreleased
 
+### Fixed
+
+- A live delivery whose reply took longer than the wait was only reported as "still working", with no way to collect the answer except reading the session. It now returns a pollable job id (`live-…`): DeskBridge keeps watching the transcript and `get_job` returns the final reply and status (`done`, `ended`, `timed_out`). Ids are kept in `live-deliveries.json` and watching resumes after a restart. Telegram and WhatsApp use it to send the final answer too.
+
 ### Added
 
 - WhatsApp channel, optional and unofficial: `deskbridge whatsapp setup` warns that WhatsApp can ban the number and asks you to type "I understand", installs Baileys on demand, and links DeskBridge as a device with a pairing code. It reads only your own chat and allowed numbers, ignores everyone else silently, skips groups and never messages first. Same chat features as Telegram, with numbered choices for buttons. Step 7 of #13.

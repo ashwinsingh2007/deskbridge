@@ -10,7 +10,8 @@ import type { SessionStore } from './sessions.js';
 import type { SearchIndex } from './search.js';
 import type { AuditLog } from './audit.js';
 import type { JobRunner, Job } from './jobs.js';
-import { type LiveRegistry, waitForReply } from './live.js';
+import { type LiveRegistry, waitForReply, type ReplyWatch } from './live.js';
+import { type LiveDeliveries, isLiveId, deliveryView } from './deliveries.js';
 import type { AcpManager } from './acp.js';
 import { registerRunTools } from './run-tools.js';
 import { registerMemoryTools } from './memory-tools.js';
@@ -52,6 +53,8 @@ export interface ToolDeps {
   clientAllowed?: (clientId?: string) => boolean;
   /** Pick the session a message belongs to, with the user's configured AI (the router). */
   route?: (text: string) => Promise<RouteResult>;
+  /** Live deliveries still being watched after the caller's wait, pollable with get_job. */
+  deliveries?: LiveDeliveries;
 }
 
 /** Wrap a handler so every call is timed, logged (with who asked) and turned into a tool error on failure. */
@@ -222,7 +225,6 @@ async function sendLive(deps: ToolDeps, sessionId: string, message: string, wait
   }
   const accepted = live.accepts(s);
   const since = Date.now();
-  void clientName;
   const r = await live.post(s, message);
   if (r !== 'sent') return undefined; // gone between the check and the send: fall back to a background job
   if (!accepted) {
@@ -231,10 +233,23 @@ async function sendLive(deps: ToolDeps, sessionId: string, message: string, wait
       summary: `live: "${message.slice(0, 50)}" → waiting for approval in terminal`,
     };
   }
-  const reply = await waitForReply(file, since, waitSeconds, () => live.find(sessionId)?.status);
+  const statusOf = () => live.find(sessionId)?.status;
+  const watch: ReplyWatch = { sawBusy: false };
+  const reply = await waitForReply(file, since, waitSeconds, statusOf, watch);
   const steps = reply.tools.length ? `\nTools used so far: ${[...new Set(reply.tools)].join(', ')}` : '';
+  let status: string;
+  if (reply.finished) status = ' It has finished.';
+  else if (deps.deliveries) {
+    // Keep watching after this call returns, so the caller can collect the final reply.
+    const d = deps.deliveries.track({ sessionId, session: label, cwd: summary.cwd, message, clientName, transcript: file, sinceMs: since }, statusOf, watch);
+    status = ` It is still working. DeskBridge keeps watching it: call get_job with jobId ${d.jobId} (waitSeconds up to 50, repeat while status is "running") to get the final reply. Or read the session with get_session_context and this sessionId. Don't send the message again.`;
+    return {
+      text: `Delivered live into the terminal session "${label}" (pid ${s.pid}); it shows there as a new message.${status}${steps}\n${DATA_NOTE}\n${reply.text || '(no reply text yet)'}`,
+      summary: `live into "${label.slice(0, 40)}": "${message.slice(0, 40)}" → working (${d.jobId.slice(0, 13)})`,
+    };
+  } else status = ' It is still working: call get_session_context with this sessionId later to read the rest.';
   return {
-    text: `Delivered live into the terminal session "${label}" (pid ${s.pid}); it shows there as a new message.${reply.finished ? ' It has finished.' : ' It is still working: call get_session_context with this sessionId later to read the rest.'}${steps}\n${DATA_NOTE}\n${reply.text || '(no reply text yet)'}`,
+    text: `Delivered live into the terminal session "${label}" (pid ${s.pid}); it shows there as a new message.${status}${steps}\n${DATA_NOTE}\n${reply.text || '(no reply text yet)'}`,
     summary: `live into "${label.slice(0, 40)}": "${message.slice(0, 40)}" → ${reply.finished ? 'done' : 'working'}`,
   };
 }
@@ -555,7 +570,7 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
     'get_job',
     {
       title: 'Get a job',
-      description: 'Status and reply of a send_to_session job. Without jobId, lists recent jobs.',
+      description: 'Status and reply of a send_to_session job, including a live terminal delivery (jobId live-…) whose reply was still coming. Without jobId, lists recent jobs.',
       inputSchema: {
         jobId: z.string().optional(),
         waitSeconds: z.number().int().min(0).max(50).optional().describe('Wait up to this long for a running job, default 0'),
@@ -564,8 +579,19 @@ function registerSendTools(server: McpServer, deps: ToolDeps, agentArg: z.ZodOpt
     },
     audited(deps, 'get_job', async ({ jobId, waitSeconds }: { jobId?: string; waitSeconds?: number }) => {
       if (!jobId) {
-        const list = jobs.list(20).map((j) => ({ jobId: j.jobId, agent: j.agent, status: j.status, cwd: j.cwd, startedAt: j.startedAt, message: short(j.message, 120) }));
+        const list = [
+          ...jobs.list(20).map((j) => ({ jobId: j.jobId, agent: j.agent, status: j.status, cwd: j.cwd, startedAt: j.startedAt, message: short(j.message, 120) })),
+          ...(deps.deliveries?.list(20) ?? []).map((d) => ({ jobId: d.jobId, agent: d.agent, kind: 'live', status: d.status, cwd: d.cwd, startedAt: d.startedAt, message: short(d.message, 120) })),
+        ]
+          .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+          .slice(0, 20);
         return { text: list.length ? JSON.stringify(list, null, 2) : 'No jobs yet.' };
+      }
+      if (isLiveId(jobId)) {
+        const d = deps.deliveries && (await deps.deliveries.wait(jobId, waitSeconds ?? 0));
+        if (!d) throw new Error(`No job ${jobId}`);
+        const tail = d.status === 'running' ? 'Still working. Call get_job again with this jobId (waitSeconds up to 50).' : '';
+        return { text: `${tail}\n${DATA_NOTE}\n${JSON.stringify(deliveryView(d), null, 2)}`.trim(), summary: `${jobId.slice(0, 13)} → ${d.status}` };
       }
       if (!jobs.get(jobId)) throw new Error(`No job ${jobId}`);
       const job = await waitFor(jobs, jobId, waitSeconds ?? 0);
